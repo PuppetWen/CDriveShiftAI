@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isMonoGallery } from "../lib/effects";
 
 const surfaces = ".glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog";
 
@@ -26,7 +27,7 @@ export function GlassReflection() {
 
     const paint = () => {
       frame = 0;
-      if (!pointer || reduced.matches || document.hidden) return clear();
+      if (!pointer || isMonoGallery(root.dataset.effect) || reduced.matches || document.hidden) return clear();
       const target = pointer.target instanceof Element
         ? pointer.target.closest<HTMLElement>(surfaces)
         : null;
@@ -42,7 +43,7 @@ export function GlassReflection() {
     };
 
     const move = (event: PointerEvent) => {
-      if (resizeTimer || reduced.matches || event.pointerType === "touch" || event.buttons) return clear();
+      if (resizeTimer || isMonoGallery(root.dataset.effect) || reduced.matches || event.pointerType === "touch" || event.buttons) return clear();
       pointer = { target: event.target, x: event.clientX, y: event.clientY };
       if (!frame) frame = requestAnimationFrame(paint);
     };

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Database, Palette, Search, Sparkles } from "lucide-react";
 import { BackgroundFX } from "../components/BackgroundFX";
-import { Toasts, type ToastItem } from "../components/ui";
+import { Toasts, toastDuration, type ToastItem } from "../components/ui";
 import { api } from "../lib/api";
 import {
-  effectBackgrounds,
+  applyEffect,
   effectDefinitions,
-  isEffectMode,
-  isLightEffect
+  effectFamily,
+  initialEffectMode
 } from "../lib/effects";
 import { setAppLanguage, useI18n, type TranslationKey } from "../lib/i18n";
 import { applyTextScale } from "../lib/textScale";
@@ -28,11 +28,6 @@ const initialIndexer: IndexerStatus = {
   message: "Connecting to the full-disk name index"
 };
 
-function initialEffectMode(): EffectMode {
-  const value = document.documentElement.dataset.effect;
-  return isEffectMode(value) ? value : "aurora";
-}
-
 export function QuickSearchWindow() {
   const { t, formatNumber } = useI18n();
   const [overview, setOverview] = useState<SystemOverview>();
@@ -44,10 +39,10 @@ export function QuickSearchWindow() {
 
   const notify = useCallback((type: ToastItem["type"], message: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1_000);
-    setToasts((items) => [...items.slice(-3), { id, type, message }]);
+    setToasts((items) => [...items.slice(-1), { id, type, message }]);
     window.setTimeout(() => {
       setToasts((items) => items.filter((item) => item.id !== id));
-    }, 4_500);
+    }, toastDuration);
   }, []);
 
   useEffect(() => {
@@ -140,15 +135,13 @@ export function QuickSearchWindow() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.effect = effectMode;
-    document.documentElement.style.background = effectBackgrounds[effectMode];
-    document.documentElement.style.colorScheme = isLightEffect(effectMode) ? "light" : "dark";
+    applyEffect(effectMode);
     document.title = t("quick.title");
   }, [effectMode, t]);
 
   const switchEffect = useCallback(
     async (mode: EffectMode) => {
-      if (!settings || mode === settings.effectMode) return;
+      if (!settings || mode === effectFamily(settings.effectMode)) return;
       const previous = settings;
       setSettings({ ...settings, effectMode: mode });
       try {
@@ -192,12 +185,12 @@ export function QuickSearchWindow() {
             <Palette size={12} aria-hidden="true" />
             {effectDefinitions.map((effect) => (
               <button
-                className={effect.id === effectMode ? "active" : ""}
+                className={effect.id === effectFamily(effectMode) ? "active" : ""}
                 key={effect.id}
                 type="button"
                 title={`${t(`effect.${effect.id}.title` as TranslationKey)} · ${t(`effect.${effect.id}.subtitle` as TranslationKey)}`}
                 aria-label={t(`effect.${effect.id}.title` as TranslationKey)}
-                aria-pressed={effect.id === effectMode}
+                aria-pressed={effect.id === effectFamily(effectMode)}
                 onClick={() => void switchEffect(effect.id)}
               >
                 {t(`effect.${effect.id}.label` as TranslationKey)}

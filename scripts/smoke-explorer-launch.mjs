@@ -20,7 +20,7 @@ await mkdir(second);
 for (const file of [first, path.join(second, "keep.txt"), third, fourth]) await writeFile(file, "untouched");
 await writeFile(path.join(data, "cdriveshiftai-state.json"), JSON.stringify({ settings: {
   launchAtLogin: true, launchMinimized: true, language: "zh-CN", mouseQuickSearchButton: "disabled",
-  magnifierEnabled: false, globalShortcut: "", quickSearchShortcut: "", effectMode: "calm"
+  magnifierEnabled: false, globalShortcut: "", quickSearchShortcut: "", effectMode: "mono-gallery-light"
 } }));
 await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name: "explorer-launch-smoke", version: "1.0.0", main: "main.cjs" }));
 await writeFile(path.join(fixture, "main.cjs"), String.raw`
@@ -169,7 +169,7 @@ async function launchSecond(target) {
   await expectTarget(targets[0]);
   assert.equal(liveWindows().length, 1, "Cold Explorer launch must create only the standalone confirmation");
   assert.equal(createdWindowIds.length, 1, "The main window must not be created and hidden during cold launch");
-  await until(async () => await evaluate('document.documentElement.dataset.effect === "calm"'), "light appearance applied");
+  await until(async () => await evaluate('document.documentElement.dataset.effect === "mono-gallery-light"'), "light appearance applied");
   await capture("standalone-force-delete.png");
   assert.deepEqual(await handlers.get("shell:force-delete-requests")({ sender: { id: -1 } }), []);
   await clickConfirmationRow(true);

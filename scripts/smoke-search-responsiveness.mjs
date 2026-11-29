@@ -22,7 +22,7 @@ let server, chrome, socket, id = 0;
 const pending = new Map();
 const errors = [];
 const checks = [];
-await writeFile(path.join(fixture, "index.html"), '<!doctype html><html lang="zh-CN" data-effect="calm"><head><meta charset="UTF-8"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="./fixture.jsx"></script></body></html>');
+await writeFile(path.join(fixture, "index.html"), '<!doctype html><html lang="zh-CN" data-effect="ivory"><head><meta charset="UTF-8"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="./fixture.jsx"></script></body></html>');
 await writeFile(path.join(fixture, "fixture.jsx"), `
 import React from "react";
 import { createRoot } from "react-dom/client";

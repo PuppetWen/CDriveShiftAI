@@ -2,6 +2,7 @@ import { app, safeStorage } from "electron";
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { sanitizeDirectoryDialogPaths } from "./directory-dialog";
+import { normalizeEffectMode } from "./effect-mode";
 import {
   normalizeStoredMouseHoldMs,
   normalizeStoredUiScale
@@ -25,7 +26,7 @@ import type {
 
 const defaults: StoreShape = {
   settings: {
-    effectMode: "aurora",
+    effectMode: "mono-gallery",
     language: "zh-CN",
     uiScale: 1,
     launchAtLogin: false,
@@ -541,11 +542,7 @@ function mergeSettings(input?: Partial<AppSettings>): AppSettings {
     launchMinimized: typeof input?.launchMinimized === "boolean" ? input.launchMinimized : defaults.settings.launchMinimized,
     minimizeToTray: typeof input?.minimizeToTray === "boolean" ? input.minimizeToTray : defaults.settings.minimizeToTray,
     forceDeleteContextMenu: typeof input?.forceDeleteContextMenu === "boolean" ? input.forceDeleteContextMenu : false,
-    effectMode: ["aurora", "matrix", "calm", "ember", "ivory"].includes(
-      input?.effectMode ?? ""
-    )
-      ? input!.effectMode!
-      : defaults.settings.effectMode,
+    effectMode: normalizeEffectMode(input?.effectMode),
     language: [
       "system",
       "zh-CN",

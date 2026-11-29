@@ -718,7 +718,7 @@ async function runApplication(debugPort, verifyRestored) {
       await waitFor('document.querySelector(".search-bookmark-dropdown") !== null');
       await waitFor('document.querySelectorAll(".search-bookmark-chip").length === 1');
       await waitFor('document.querySelectorAll(".bookmark-folder-chip").length === 1');
-      await waitFor('document.documentElement.dataset.effect === "calm"');
+      await waitFor('document.documentElement.dataset.effect === "mono-gallery-light"');
       return await evaluate(`Promise.all([
         window.cDriveShiftAI.listSearchBookmarks(),
         window.cDriveShiftAI.listSearchBookmarkFolders(),
@@ -792,7 +792,7 @@ async function runApplication(debugPort, verifyRestored) {
     await evaluate(`window.cDriveShiftAI.updateUiLayout({
       searchRenamePosition: { x: 418, y: 236 }
     })`);
-    await evaluate('window.cDriveShiftAI.updateSettings({ effectMode: "calm" })');
+    await evaluate('window.cDriveShiftAI.updateSettings({ effectMode: "mono-gallery-light" })');
       await wait(900);
       await evaluate('window.cDriveShiftAI.navigateApp({ view: "overview" })');
       await waitFor('document.querySelector(".overview-page") !== null');
@@ -876,9 +876,9 @@ try {
     throw new Error("Rename window position was not restored after restart");
   }
   if (
-    startupTheme?.effect !== "calm" ||
-    startupTheme?.startupQuery !== "calm" ||
-    startupTheme?.initialBackground !== "rgb(237, 244, 245)"
+    startupTheme?.effect !== "mono-gallery-light" ||
+    startupTheme?.startupQuery !== "mono-gallery-light" ||
+    startupTheme?.initialBackground !== "rgb(250, 250, 250)"
   ) {
     throw new Error(
       `Saved theme was not applied before the renderer initialized: ${JSON.stringify(startupTheme)}`

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { ForceDeleteDialog } from "../components/ForceDeleteDialog";
-import { Toasts, type ToastItem } from "../components/ui";
+import { Toasts, toastDuration, type ToastItem } from "../components/ui";
 import { api } from "../lib/api";
-import { effectBackgrounds, isLightEffect } from "../lib/effects";
+import { applyEffect } from "../lib/effects";
 import { setAppLanguage, useI18n } from "../lib/i18n";
 import { applyTextScale } from "../lib/textScale";
 import type { AppSettings } from "../types";
@@ -24,7 +24,9 @@ export function ForceDeleteWindow() {
       setResult({ path: completedPath.current, message });
       return;
     }
-    setToasts((items) => [...items.slice(-2), { id: Date.now(), type, message }]);
+    const id = Date.now();
+    setToasts((items) => [...items.slice(-1), { id, type, message }]);
+    window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), toastDuration);
   }, []);
 
   useEffect(() => {
@@ -34,9 +36,7 @@ export function ForceDeleteWindow() {
     const applySettings = (settings: AppSettings) => {
       setAppLanguage(settings.language);
       applyTextScale(settings.uiScale);
-      document.documentElement.dataset.effect = settings.effectMode;
-      document.documentElement.style.background = effectBackgrounds[settings.effectMode];
-      document.documentElement.style.colorScheme = isLightEffect(settings.effectMode) ? "light" : "dark";
+      applyEffect(settings.effectMode);
     };
     const offSettings = api.onSettingsChanged((settings) => {
       changed = true;

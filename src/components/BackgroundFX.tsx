@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isMonoGallery } from "../lib/effects";
 import type { EffectMode } from "../types";
 
 interface Particle {
@@ -27,6 +28,7 @@ export function BackgroundFX({ mode }: { mode: EffectMode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (isMonoGallery(mode)) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const context = canvas.getContext("2d", { alpha: true });
@@ -356,62 +358,6 @@ export function BackgroundFX({ mode }: { mode: EffectMode }) {
       context.restore();
     };
 
-    const drawCrystal = (time: number) => {
-      context.clearRect(0, 0, width, height);
-      const phase = time * 0.00008;
-
-      context.save();
-      const bloom = [
-        [0.18 + Math.sin(phase) * 0.025, 0.2, 360, "122, 221, 218", 0.1],
-        [0.79, 0.3 + Math.cos(phase) * 0.025, 420, "133, 168, 219", 0.09],
-        [0.54, 0.9, 390, "184, 157, 220", 0.065]
-      ] as const;
-      for (const [x, y, radius, color, alpha] of bloom) {
-        const gradient = context.createRadialGradient(
-          x * width,
-          y * height,
-          0,
-          x * width,
-          y * height,
-          radius
-        );
-        gradient.addColorStop(0, `rgba(${color}, ${alpha})`);
-        gradient.addColorStop(1, `rgba(${color}, 0)`);
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, width, height);
-      }
-
-      context.strokeStyle = "rgba(84, 118, 136, .07)";
-      context.lineWidth = 1;
-      for (let row = 0; row < 8; row += 1) {
-        context.beginPath();
-        for (let x = -40; x <= width + 40; x += 28) {
-          const y =
-            height * (0.12 + row * 0.125) +
-            Math.sin(x * 0.004 + row * 0.75 + phase * 1.2) * (13 + row * 1.5);
-          if (x === -40) context.moveTo(x, y);
-          else context.lineTo(x, y);
-        }
-        context.stroke();
-      }
-
-      moveParticles(0.2);
-      for (const particle of particles.slice(0, 24)) {
-        const pulse = 0.5 + Math.sin(time * 0.0008 + particle.phase) * 0.5;
-        context.beginPath();
-        context.fillStyle = `rgba(74, 123, 146, ${0.035 + pulse * 0.045})`;
-        context.arc(
-          particle.x * width,
-          particle.y * height,
-          particle.radius * (3.2 + pulse * 2),
-          0,
-          Math.PI * 2
-        );
-        context.fill();
-      }
-      context.restore();
-    };
-
     const drawEmber = (time: number) => {
       context.clearRect(0, 0, width, height);
       context.save();
@@ -514,7 +460,7 @@ export function BackgroundFX({ mode }: { mode: EffectMode }) {
       canvas.width = width * scale;
       canvas.height = height * scale;
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      const scene = { aurora: drawBlockWorld, matrix: drawTechnology, calm: drawCrystal, ember: drawEmber, ivory: drawIvory }[mode];
+      const scene = { aurora: drawBlockWorld, matrix: drawTechnology, ember: drawEmber, ivory: drawIvory }[mode];
       scene(4200);
     };
 
@@ -538,6 +484,8 @@ export function BackgroundFX({ mode }: { mode: EffectMode }) {
       release();
     };
   }, [mode]);
+
+  if (isMonoGallery(mode)) return null;
 
   return (
     <>

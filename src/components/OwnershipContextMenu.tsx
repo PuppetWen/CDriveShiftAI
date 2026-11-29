@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { handleMenuKey, useOverlayFocus } from "../lib/overlayFocus";
 import type { OwnershipMapEntry } from "../types";
 
 interface OwnershipContextMenuProps {
@@ -41,6 +42,7 @@ export function OwnershipContextMenu({
   const { ui, formatDate } = useI18n();
   const [busy, setBusy] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  useOverlayFocus(menuRef);
   const categoryLabels: Record<OwnershipMapEntry["category"], string> = {
     application: ui("应用安装目录", "Application installation"),
     "application-data": ui("应用数据", "Application data"),
@@ -55,14 +57,9 @@ export function OwnershipContextMenu({
     const close = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) onClose();
     };
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
     window.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", keyboard);
     return () => {
       window.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", keyboard);
     };
   }, [onClose]);
 
@@ -89,8 +86,10 @@ export function OwnershipContextMenu({
       ref={menuRef}
       style={{ left: x, top: y }}
       role="menu"
+      tabIndex={-1}
       aria-label={ui(`${entry.name} 的目录操作菜单`, `Folder actions for ${entry.name}`)}
       onContextMenu={(event) => event.preventDefault()}
+      onKeyDown={(event) => handleMenuKey(event, onClose)}
     >
       <header className="context-target ownership-context-target">
         <div className={`context-target-icon ownership ${entry.category}`}>
@@ -105,7 +104,7 @@ export function OwnershipContextMenu({
             {entry.lastModified ? ` · ${formatDate(entry.lastModified)}` : ""}
           </small>
         </div>
-        <button type="button" onClick={onClose} aria-label={ui("关闭菜单", "Close menu")}>
+        <button type="button" role="menuitem" tabIndex={-1} onClick={onClose} aria-label={ui("关闭菜单", "Close menu")}>
           <X size={14} />
         </button>
       </header>
@@ -123,6 +122,9 @@ export function OwnershipContextMenu({
       <div className="context-section">
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
+          data-overlay-focus
           className="context-primary"
           disabled={Boolean(busy)}
           onClick={() => void run("open", () => api.openPath(entry.path))}
@@ -133,6 +135,8 @@ export function OwnershipContextMenu({
         </button>
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           disabled={Boolean(busy)}
           onClick={() => void run("reveal", () => api.revealPath(entry.path))}
         >
@@ -145,6 +149,8 @@ export function OwnershipContextMenu({
       <div className="context-section">
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           onClick={() => {
             onAnalyze(entry.path);
             onClose();
@@ -155,6 +161,8 @@ export function OwnershipContextMenu({
         </button>
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           disabled={entry.risk === "blocked"}
           onClick={() => {
             onMigrate(entry.path);
@@ -169,6 +177,8 @@ export function OwnershipContextMenu({
       <div className="context-section">
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           onClick={() => void run("copy-path", () => api.copyText(entry.path), ui("完整路径已复制", "Full path copied"))}
         >
           <Clipboard size={15} />
@@ -176,6 +186,8 @@ export function OwnershipContextMenu({
         </button>
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           onClick={() => void run("copy-name", () => api.copyText(entry.name), ui("目录名称已复制", "Folder name copied"))}
         >
           <Copy size={15} />
@@ -183,6 +195,8 @@ export function OwnershipContextMenu({
         </button>
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           onClick={() => {
             onProperties(entry.path);
             onClose();
@@ -197,6 +211,8 @@ export function OwnershipContextMenu({
       <div className="context-section danger-section">
         <button
           type="button"
+          role="menuitem"
+          tabIndex={-1}
           className="danger"
           disabled={entry.risk === "blocked" || Boolean(busy)}
           onClick={() =>

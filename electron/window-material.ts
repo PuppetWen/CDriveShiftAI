@@ -18,10 +18,10 @@ export function getWindowMaterial(window: BrowserWindow): WindowMaterial {
   return windowMaterials.get(window) ?? "none";
 }
 
-export function applyWindowMaterial(window: BrowserWindow, fallbackColor: string): void {
+export function applyWindowMaterial(window: BrowserWindow, fallbackColor: string, opaque = false): void {
   if (window.isDestroyed()) return;
   const supported = supportsSystemBackdrop();
-  let material: WindowMaterial = supported &&
+  let material: WindowMaterial = supported && !opaque &&
     !nativeTheme.shouldUseHighContrastColors &&
     !nativeTheme.prefersReducedTransparency &&
     !failedWindows.has(window)

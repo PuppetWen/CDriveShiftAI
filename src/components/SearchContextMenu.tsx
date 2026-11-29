@@ -28,6 +28,7 @@ import {
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { formatBytes } from "../lib/format";
+import { handleDialogKey, handleMenuKey, useOverlayFocus } from "../lib/overlayFocus";
 import type { SearchResult } from "../types";
 
 interface SearchContextMenuProps {
@@ -96,6 +97,7 @@ export function SearchContextMenu({
     clampMenuPosition({ x, y }, 344, initialRename ? 205 : 620)
   );
   const menuRef = useRef<HTMLDivElement>(null);
+  useOverlayFocus(menuRef);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -122,14 +124,9 @@ export function SearchContextMenu({
     const close = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) onClose();
     };
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
     window.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", keyboard);
     return () => {
       window.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", keyboard);
     };
   }, [onClose]);
 
@@ -180,6 +177,10 @@ export function SearchContextMenu({
       setPosition(clampMenuPosition({ x, y }, 344, 620));
     }
   }, [renaming, x, y]);
+
+  useLayoutEffect(() => {
+    menuRef.current?.querySelector<HTMLElement>("[data-overlay-focus]")?.focus();
+  }, [renaming]);
 
   useEffect(() => {
     if (initialRename) {
@@ -322,9 +323,11 @@ export function SearchContextMenu({
       className="search-context-menu"
       ref={menuRef}
       style={{ left: position.x, top: position.y }}
-      role="menu"
-      aria-label={ui(`${item.name} 的操作菜单`, `Actions for ${item.name}`)}
+      role={renaming ? "dialog" : "menu"}
+      tabIndex={-1}
+      aria-label={renaming ? ui(`重命名 ${item.name}`, `Rename ${item.name}`) : ui(`${item.name} 的操作菜单`, `Actions for ${item.name}`)}
       onContextMenu={(event) => event.preventDefault()}
+      onKeyDown={(event) => renaming ? handleDialogKey(event, onClose) : handleMenuKey(event, onClose)}
     >
       <header
         className={`context-target ${renaming ? "draggable" : ""}`}
@@ -353,24 +356,24 @@ export function SearchContextMenu({
                 )}
           </small>
         </div>
-        <button type="button" onClick={onClose} aria-label={ui("关闭菜单", "Close menu")}>
+        <button type="button" role={renaming ? undefined : "menuitem"} tabIndex={renaming ? undefined : -1} onClick={onClose} aria-label={ui("关闭菜单", "Close menu")}>
           <X size={14} />
         </button>
       </header>
 
       {renaming ? (
         <div className="context-rename">
-          <label>
+          <label htmlFor="context-rename-input">
             <Pencil size={14} />
             {ui("重命名", "Rename")}
           </label>
           <input
-            autoFocus
+            id="context-rename-input"
+            data-overlay-focus
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") void renameItem();
-              if (event.key === "Escape") setRenaming(false);
             }}
           />
           <div>
@@ -387,6 +390,9 @@ export function SearchContextMenu({
           <div className="context-section">
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
+              data-overlay-focus
               className="context-primary"
               onClick={() =>
                 void run("open", () => api.openPath(item.path))
@@ -398,6 +404,8 @@ export function SearchContextMenu({
             </button>
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() => void run("reveal", () => api.revealPath(item.path))}
             >
               <FolderOpen size={15} />
@@ -407,6 +415,8 @@ export function SearchContextMenu({
             {!item.isDirectory && (
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => void run("open-with", () => api.openWith(item.path))}
               >
                 <AppWindow size={15} />
@@ -419,6 +429,8 @@ export function SearchContextMenu({
             <div className="context-section">
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   onSearchWithin(item.path, false);
                   onClose();
@@ -429,6 +441,8 @@ export function SearchContextMenu({
               </button>
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   onSearchWithin(item.path, true);
                   onClose();
@@ -439,6 +453,8 @@ export function SearchContextMenu({
               </button>
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   onAnalyze(item.path);
                   onClose();
@@ -449,6 +465,8 @@ export function SearchContextMenu({
               </button>
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   onMigrate(item.path);
                   onClose();
@@ -463,6 +481,8 @@ export function SearchContextMenu({
           <div className="context-section">
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() =>
                 void run("copy-path", () => api.copyText(item.path), ui("完整路径已复制", "Full path copied"))
               }
@@ -473,6 +493,8 @@ export function SearchContextMenu({
             </button>
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() =>
                 void run("copy-name", () => api.copyText(item.name), ui("名称已复制", "Name copied"))
               }
@@ -482,6 +504,8 @@ export function SearchContextMenu({
             </button>
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() =>
                 void run("copy-parent", () => api.copyText(parentPath(item.path)), ui("父路径已复制", "Parent path copied"))
               }
@@ -489,7 +513,7 @@ export function SearchContextMenu({
               <Copy size={15} />
               <span>{ui("复制父目录路径", "Copy parent folder path")}</span>
             </button>
-            <button type="button" disabled={Boolean(busy)} onClick={() => void copyTo()}>
+            <button type="button" role="menuitem" tabIndex={-1} disabled={Boolean(busy)} onClick={() => void copyTo()}>
               <FileInput size={15} />
               <span>{busy === "copy-to" ? ui("正在复制…", "Copying…") : ui("复制到…", "Copy to…")}</span>
             </button>
@@ -498,6 +522,8 @@ export function SearchContextMenu({
           <div className="context-section">
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() => {
                 onFindSameName(item.name);
                 onClose();
@@ -509,6 +535,8 @@ export function SearchContextMenu({
             {!item.isDirectory && extension && (
               <button
                 type="button"
+                role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   onFilterExtension(extension);
                   onClose();
@@ -518,13 +546,15 @@ export function SearchContextMenu({
                 <span>{ui(`只显示 .${extension} 文件`, `Show only .${extension} files`)}</span>
               </button>
             )}
-            <button type="button" onClick={beginRename}>
+            <button type="button" role="menuitem" tabIndex={-1} onClick={beginRename}>
               <Pencil size={15} />
               <span>{ui("重命名", "Rename")}</span>
               <kbd>F2</kbd>
             </button>
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               onClick={() => {
                 onProperties(item.path);
                 onClose();
@@ -539,6 +569,8 @@ export function SearchContextMenu({
           <div className="context-section danger-section">
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               className="danger"
               onClick={() =>
                 void run(
@@ -560,6 +592,8 @@ export function SearchContextMenu({
             </button>
             <button
               type="button"
+              role="menuitem"
+              tabIndex={-1}
               className="danger"
               onClick={() => {
                 onForceDelete(item.path);

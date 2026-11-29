@@ -21,7 +21,7 @@ const chromePath = [process.env.CHROME_PATH,
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 ].find((candidate) => candidate && existsSync(candidate));
 assert(chromePath, "Install a browser or set CHROME_PATH to an existing local browser");
-const themes = [["aurora", "方块"], ["matrix", "科技"], ["calm", "晶境"], ["ember", "熔橙"], ["ivory", "暖瓷"]];
+const themes = [["aurora", "方块"], ["matrix", "科技"], ["ember", "熔橙"], ["ivory", "暖瓷"]];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const temporaryRoot = path.join(workspace, ".cdriveshiftai-data/test-temp");
 await mkdir(temporaryRoot, { recursive: true });

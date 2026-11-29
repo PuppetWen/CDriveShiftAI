@@ -3,30 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#183841" />
     <script>
       (() => {
-        const requested = new URLSearchParams(location.search).get("effect");
-        const effect = ["aurora", "matrix", "calm", "ember", "ivory"].includes(requested)
+        const parameters = new URLSearchParams(location.search);
+        let requested = parameters.get("effect");
+        if (!requested) {
+          try { requested = localStorage.getItem("cdriveshiftai.effect"); } catch {}
+        }
+        const effect = ["aurora", "matrix", "mono-gallery-light", "mono-gallery-dark", "ember", "ivory"].includes(requested)
           ? requested
-          : "aurora";
-        const colors = {
-          aurora: "#183841",
-          matrix: "#050815",
-          calm: "#edf4f5",
-          ember: "#0b0705",
-          ivory: "#f6f2ea"
-        };
+          : "mono-gallery";
         document.documentElement.dataset.effect = effect;
         document.documentElement.dataset.nativeGlass =
-          new URLSearchParams(location.search).get("nativeGlass") === "acrylic" ? "acrylic" : "none";
-        document.documentElement.style.background = colors[effect];
-        document.documentElement.style.colorScheme = ["calm", "ivory"].includes(effect)
-          ? "light"
-          : "dark";
-        document
-          .querySelector('meta[name="theme-color"]')
-          ?.setAttribute("content", colors[effect]);
+          parameters.get("nativeGlass") === "acrylic" ? "acrylic" : "none";
       })();
     </script>
     <meta

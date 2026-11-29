@@ -20,7 +20,7 @@ export type TrayIconKind =
   | "theme"
   | "theme-aurora"
   | "theme-matrix"
-  | "theme-calm"
+  | "theme-mono-gallery"
   | "theme-ember"
   | "theme-ivory"
   | "settings"
@@ -46,7 +46,7 @@ export const trayIconKinds: TrayIconKind[] = [
   "theme",
   "theme-aurora",
   "theme-matrix",
-  "theme-calm",
+  "theme-mono-gallery",
   "theme-ember",
   "theme-ivory",
   "settings",
@@ -332,20 +332,9 @@ function drawIcon(buffer: Buffer, kind: TrayIconKind, color: Rgb): void {
         setPixel(buffer, x, 3 + ((index * 3) % 9), color, 110);
       });
       break;
-    case "theme-calm":
-      polyline(
-        buffer,
-        [
-          { x: 8, y: 1 },
-          { x: 14, y: 7 },
-          { x: 10, y: 15 },
-          { x: 4, y: 15 },
-          { x: 2, y: 7 }
-        ],
-        color,
-        true
-      );
-      line(buffer, { x: 5, y: 7 }, { x: 11, y: 7 }, color);
+    case "theme-mono-gallery":
+      rect(buffer, 2, 3, 12, 10, color);
+      rect(buffer, 3, 4, 5, 8, color, true);
       break;
     case "theme-ember":
       polyline(

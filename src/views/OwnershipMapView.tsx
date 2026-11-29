@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   AlertTriangle,
   AppWindow,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { isContextMenuKey } from "../lib/overlayFocus";
 import type {
   AnalysisResult,
   DriveInfo,
@@ -100,7 +101,7 @@ export function OwnershipMapView({
   }>();
   const [propertyPath, setPropertyPath] = useState("");
   const requestSequence = useRef(0);
-  const { feedback, openFromDoubleClick, classNameFor } = usePathOpenFeedback(notify);
+  const { feedback, openPath, openFromDoubleClick, classNameFor } = usePathOpenFeedback(notify);
 
   useEffect(() => {
     if (drive || drives.length === 0) return;
@@ -180,13 +181,15 @@ export function OwnershipMapView({
     return output;
   }, [result]);
 
-  const showContextMenu = (event: MouseEvent, entry: OwnershipMapEntry) => {
+  const showContextMenu = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, entry: OwnershipMapEntry) => {
     event.preventDefault();
     event.stopPropagation();
+    event.currentTarget.focus({ preventScroll: true });
+    const anchor = "clientX" in event ? { x: event.clientX, y: event.clientY } : event.currentTarget.getBoundingClientRect();
     setContextMenu({
       entry,
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 368)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 530))
+      x: Math.max(8, Math.min(anchor.x, window.innerWidth - 368)),
+      y: Math.max(8, Math.min(anchor.y, window.innerHeight - 530))
     });
   };
 
@@ -373,6 +376,13 @@ export function OwnershipMapView({
                   key={entry.path}
                   onDoubleClick={(event) => openFromDoubleClick(event, entry.path)}
                   onContextMenu={(event) => showContextMenu(event, entry)}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (isContextMenuKey(event)) showContextMenu(event, entry);
+                    if (event.key === "Enter") void openPath(entry.path);
+                  }}
+                  tabIndex={0}
+                  aria-haspopup="menu"
                   aria-label={`${entry.name}; ${ui("双击打开目录，右键查看更多操作", "double-click to open; right-click for more actions")}`}
                 >
                   <div className={`ownership-type ${entry.category}`}>

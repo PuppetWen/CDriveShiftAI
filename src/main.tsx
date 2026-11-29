@@ -6,6 +6,7 @@ import { translate } from "./lib/i18n";
 import "./styles.css";
 import "./liquid-glass.css";
 import "./force-delete-window.css";
+import "./mono-gallery.css";
 
 const QuickSearchWindow = lazy(() =>
   import("./views/QuickSearchWindow").then((module) => ({
@@ -35,7 +36,7 @@ const Root =
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <GlassReflection />
-    <Suspense fallback={<div className="bootstrap-loading" aria-label={`${translate("loading.page")} CDriveShiftAI`} />}>
+    <Suspense fallback={<div className="bootstrap-loading" role="status" aria-busy="true" aria-label={`${translate("loading.page")} CDriveShiftAI`} />}>
       <Root />
     </Suspense>
   </StrictMode>

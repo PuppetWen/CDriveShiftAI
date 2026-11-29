@@ -17,6 +17,7 @@ import type {
   SystemOverview
 } from "../types";
 import { bundledReleaseNotes } from "./releaseNotes";
+import { initialEffectMode } from "./effects";
 
 const mockOverview: SystemOverview = {
   drives: [
@@ -60,7 +61,7 @@ const mockOverview: SystemOverview = {
 };
 
 const mockSettings: AppSettings = {
-  effectMode: "aurora",
+  effectMode: initialEffectMode(),
   language: "zh-CN",
   uiScale: 1,
   launchAtLogin: false,
@@ -276,6 +277,9 @@ const browserFallback: CDriveShiftApi = {
   },
   async updateSettings(patch) {
     Object.assign(mockSettings, patch);
+    if (patch.effectMode) {
+      try { localStorage.setItem("cdriveshiftai.effect", patch.effectMode); } catch { /* Storage may be unavailable in browser previews. */ }
+    }
     return mockSettings;
   },
   async previewUiScale(scale) {

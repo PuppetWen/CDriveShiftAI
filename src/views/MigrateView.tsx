@@ -343,7 +343,12 @@ export function MigrateView({
                         : ui("进行中", "In progress")}
                   </strong>
                 </div>
-                <div className="migration-progress-scene" aria-hidden="true">
+                <div
+                  className="migration-progress-scene"
+                  role="progressbar"
+                  aria-label={ui("迁移进度", "Migration progress")}
+                  aria-valuenow={progressPercent}
+                >
                   <span />
                   <i>
                     <ArrowRightLeft size={13} />

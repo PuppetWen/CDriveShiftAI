@@ -38,7 +38,7 @@ import {
   ZoomIn
 } from "lucide-react";
 import { api } from "../lib/api";
-import { effectDefinitions } from "../lib/effects";
+import { effectDefinitions, effectFamily, isMonoGallery, monoGalleryModes } from "../lib/effects";
 import { getAiProvider } from "../lib/aiProviders";
 import { mergeSettingsDraft } from "../lib/settings-draft";
 import {
@@ -408,6 +408,9 @@ export function SettingsView({
   const updateBusy = ["downloading", "verifying", "ready", "installing"].includes(
     updateInfo?.phase ?? ""
   );
+  const downloadProgress = ["verifying", "ready", "installing"].includes(updateInfo?.phase ?? "")
+    ? 100
+    : updateInfo?.progress?.percent;
   const bundledNotesMatch =
     !updateInfo ||
     updateInfo.latestVersion === bundledReleaseNotes.version ||
@@ -1397,19 +1400,13 @@ export function SettingsView({
                     : "—"}
               </strong>
             </div>
-            <div className="update-progress-track">
-              <i
-                style={{
-                  width: `${
-                    updateInfo.phase === "verifying"
-                      ? 100
-                      : updateInfo.phase === "ready" ||
-                          updateInfo.phase === "installing"
-                        ? 100
-                        : updateInfo.progress?.percent ?? 0
-                  }%`
-                }}
-              />
+            <div
+              className="update-progress-track"
+              role="progressbar"
+              aria-label={t("settings.updateStage.download")}
+              aria-valuenow={downloadProgress}
+            >
+              <i style={{ width: `${downloadProgress ?? 0}%` }} />
             </div>
             <div className="update-progress-stages">
               {[
@@ -1721,11 +1718,14 @@ export function SettingsView({
           {effectDefinitions.map((effect) => (
             <button
               type="button"
-              className={draft.effectMode === effect.id ? "effect-card active" : "effect-card"}
-              onClick={() => void chooseEffect(effect.id)}
+              className={effectFamily(draft.effectMode) === effect.id ? "effect-card active" : "effect-card"}
+              aria-pressed={effectFamily(draft.effectMode) === effect.id}
+              onClick={() => {
+                if (effectFamily(draft.effectMode) !== effect.id) void chooseEffect(effect.id);
+              }}
               key={effect.id}
             >
-              <div className={`effect-preview ${effect.id}`}>
+              <div className={`effect-preview theme-preview ${effect.id}`} aria-hidden="true">
                 {effect.colors.map((color) => (
                   <i style={{ background: color }} key={color} />
                 ))}
@@ -1739,6 +1739,21 @@ export function SettingsView({
             </button>
           ))}
         </div>
+        {isMonoGallery(draft.effectMode) && (
+          <label className="setting-row mono-gallery-scheme">
+            <span>{t("settings.monoGalleryScheme")}</span>
+            <select
+              value={draft.effectMode}
+              onChange={(event) => {
+                if (isMonoGallery(event.target.value)) void chooseEffect(event.target.value);
+              }}
+            >
+              {monoGalleryModes.map((mode) => (
+                <option key={mode} value={mode}>{t(`settings.scheme.${mode}`)}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </section>
       </div>
       )}
@@ -1794,6 +1809,7 @@ export function SettingsView({
             </div>
             <input
               type="checkbox"
+              role="switch"
               aria-label={ui("资源管理器强制删除菜单", "Explorer force-delete menu")}
               checked={contextMenuStatus?.enabled ?? false}
               disabled={contextMenuChecking || contextMenuUpdating || !contextMenuStatus || (!contextMenuStatus.available && !contextMenuStatus.enabled)}
@@ -1844,6 +1860,7 @@ export function SettingsView({
             </div>
             <input
               type="checkbox"
+              role="switch"
               checked={draft.launchAtLogin}
               onChange={(event) =>
                 void updateBehaviorSetting(
@@ -1861,6 +1878,7 @@ export function SettingsView({
             </div>
             <input
               type="checkbox"
+              role="switch"
               checked={draft.launchMinimized}
               disabled={!draft.launchAtLogin}
               onChange={(event) =>
@@ -1879,6 +1897,7 @@ export function SettingsView({
             </div>
             <input
               type="checkbox"
+              role="switch"
               checked={draft.minimizeToTray}
               onChange={(event) =>
                 void updateBehaviorSetting(
@@ -2143,6 +2162,7 @@ export function SettingsView({
                 <label className="magnifier-master">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={draft.magnifierEnabled}
                     onChange={(event) =>
                       void commitMagnifier({ magnifierEnabled: event.target.checked })
@@ -2301,6 +2321,7 @@ export function SettingsView({
           <label className="ai-master">
             <input
               type="checkbox"
+              role="switch"
               checked={draft.ai.enabled}
               disabled={testingAi}
               onChange={(event) => void setAiEnabled(event.target.checked)}

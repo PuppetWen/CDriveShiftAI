@@ -147,7 +147,7 @@ try {
 
   // Computed style checks all themes, including an edited chip input. The
   // distinction is themed focus feedback, rather than a hardcoded error ring.
-  for(const theme of ["aurora","matrix","ember","calm","ivory"]) {
+  for(const theme of ["aurora","matrix","ember","ivory"]) {
     await evaluate(`document.documentElement.dataset.effect=${JSON.stringify(theme)};document.querySelector(${JSON.stringify(draft)}).focus()`);
     await wait(200);
     const focus=await evaluate(`(()=>{const input=document.querySelector(${JSON.stringify(draft)}),wrap=document.querySelector(".search-input-wrap");return {outline:getComputedStyle(input).outlineStyle,shadow:getComputedStyle(wrap).boxShadow};})()`);

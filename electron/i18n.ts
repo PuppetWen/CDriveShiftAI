@@ -43,7 +43,9 @@ const english = {
   unableAi: "Unable to switch AI service",
   aurora: "Pixel · Pixel Lake",
   matrix: "Tech · HUD data flow",
-  calm: "Crystal · Frosted glow",
+  monoGallery: "Mono Gallery · System",
+  monoGalleryLight: "Mono Gallery · Light",
+  monoGalleryDark: "Mono Gallery · Dark",
   ember: "Ember · Ember Hive",
   ivory: "Ivory · Warm porcelain"
 } as const;
@@ -54,7 +56,7 @@ type NativeOverrides = Partial<NativeStrings>;
 const overrides: Record<ResolvedLanguage, NativeOverrides> = {
   "en-US": {},
   "zh-CN": {
-    tagline: "全盘 AI 智迁", quickWindow: "CDriveShiftAI 极速搜索", uninstallWindow: "CDriveShiftAI · 卸载前恢复", open: "打开 CDriveShiftAI", quickSearch: "独立极速搜索", quickFunctions: "快速功能", overview: "空间总览", search: "极速搜索", ownership: "磁盘归属地图", analyze: "AI 归属分析", migrate: "安全迁移", history: "迁移记录", aiService: "AI 服务", enabled: "已启用", paused: "已暂停", notTested: "尚未完成连接测试", configureAi: "配置 URL、Key 与模型…", theme: "界面主题", settings: "设置与快捷键", exit: "退出", unableAi: "无法切换 AI 服务", aurora: "方块 · 像素湖境", matrix: "科技 · HUD 数据流", calm: "晶境 · 玻璃流光", ember: "熔橙 · 熔芯蜂巢", ivory: "暖瓷 · 米白陶影"
+    tagline: "全盘 AI 智迁", quickWindow: "CDriveShiftAI 极速搜索", uninstallWindow: "CDriveShiftAI · 卸载前恢复", open: "打开 CDriveShiftAI", quickSearch: "独立极速搜索", quickFunctions: "快速功能", overview: "空间总览", search: "极速搜索", ownership: "磁盘归属地图", analyze: "AI 归属分析", migrate: "安全迁移", history: "迁移记录", aiService: "AI 服务", enabled: "已启用", paused: "已暂停", notTested: "尚未完成连接测试", configureAi: "配置 URL、Key 与模型…", theme: "界面主题", settings: "设置与快捷键", exit: "退出", unableAi: "无法切换 AI 服务", aurora: "方块 · 像素湖境", matrix: "科技 · HUD 数据流", monoGallery: "单色图鉴 · 跟随系统", monoGalleryLight: "单色图鉴 · 浅色", monoGalleryDark: "单色图鉴 · 深色", ember: "熔橙 · 熔芯蜂巢", ivory: "暖瓷 · 米白陶影"
   },
   "zh-TW": {
     tagline: "全碟 AI 智慧搬移", quickWindow: "CDriveShiftAI 快速搜尋", uninstallWindow: "CDriveShiftAI · 解除安裝前還原", open: "開啟 CDriveShiftAI", quickSearch: "獨立快速搜尋", quickFunctions: "快速功能", overview: "空間總覽", search: "快速搜尋", ownership: "磁碟歸屬地圖", analyze: "AI 歸屬分析", migrate: "安全搬移", history: "搬移記錄", aiService: "AI 服務", enabled: "已啟用", paused: "已暫停", notTested: "尚未完成連線測試", configureAi: "設定 URL、Key 與模型…", theme: "介面主題", settings: "設定與快速鍵", exit: "結束", unableAi: "無法切換 AI 服務"

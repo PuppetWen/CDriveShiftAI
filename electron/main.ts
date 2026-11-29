@@ -24,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import type { ResolvedAiConnection } from "./ai-client";
 import { configureApplicationDataPaths } from "./data-root";
 import { normalizeDirectoryDialogPurpose } from "./directory-dialog";
+import { isMonoGallery, type EffectMode } from "./effect-mode";
 import { ExplorerContextMenuService } from "./explorer-context-menu";
 import { createForceDeleteLaunchData, ForceDeleteLaunchQueue, parseForceDeleteLaunch } from "./force-delete-launch";
 import type { ForceDeleteService } from "./force-delete";
@@ -271,29 +272,40 @@ function trackWindowActivity(window: BrowserWindow, role: "main" | "quick" | "fo
 }
 
 const effectColors: Record<
-  AppSettings["effectMode"],
+  Exclude<EffectMode, "mono-gallery">,
   { background: string; symbols: string; nativeTheme: "dark" | "light" }
 > = {
   aurora: { background: "#183841", symbols: "#f2e7c6", nativeTheme: "dark" },
   matrix: { background: "#050815", symbols: "#a8eefa", nativeTheme: "dark" },
-  calm: { background: "#edf4f5", symbols: "#526f7e", nativeTheme: "light" },
+  "mono-gallery-light": { background: "#fafafa", symbols: "#18181b", nativeTheme: "light" },
+  "mono-gallery-dark": { background: "#0b0b0c", symbols: "#fafafa", nativeTheme: "dark" },
   ember: { background: "#0b0705", symbols: "#ffb078", nativeTheme: "dark" },
   ivory: { background: "#f6f2ea", symbols: "#75534b", nativeTheme: "light" }
 };
+
+function nativeEffectColors(effect: EffectMode) {
+  if (effect === "mono-gallery") {
+    return effectColors[nativeTheme.shouldUseDarkColors ? "mono-gallery-dark" : "mono-gallery-light"];
+  }
+  return effectColors[effect];
+}
 
 function applyNativeEffect(
   effect: AppSettings["effectMode"],
   window?: BrowserWindow
 ): void {
-  const colors = effectColors[effect];
-  if (nativeTheme.themeSource !== colors.nativeTheme) nativeTheme.themeSource = colors.nativeTheme;
+  const source = effect === "mono-gallery" ? "system" : effectColors[effect].nativeTheme;
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
   if (!window || window.isDestroyed()) return;
-  applyWindowMaterial(window, colors.background);
+  const colors = nativeEffectColors(effect);
+  const mono = isMonoGallery(effect);
+  applyWindowMaterial(window, colors.background, mono);
+  if (window === mainWindow) window.setMinimumSize(mono ? 960 : 1100, 720);
   if (process.platform === "win32" && window !== forceDeleteWindow) {
     window.setTitleBarOverlay({
       color: "#00000000",
       symbolColor: colors.symbols,
-      height: window === quickSearchWindow ? 42 : window === uninstallRestoreWindow ? 44 : 48
+      height: window === quickSearchWindow ? 42 : window === uninstallRestoreWindow ? 44 : mono ? 60 : 48
     });
   }
 }
@@ -517,17 +529,20 @@ function createWindow(confirmUpdatedStartup = false, initialView?: string): Brow
   const settings = store.getSettings();
   const effect = settings.effectMode;
   const strings = nativeStrings(settings.language);
-  const colors = effectColors[effect];
+  applyNativeEffect(effect);
+  const colors = nativeEffectColors(effect);
+  const mono = isMonoGallery(effect);
+  const minWidth = mono ? 960 : 1100;
   const restored = restoreWindowBounds(
     store.getUiLayout().mainWindowBounds,
-    1100,
+    minWidth,
     720
   );
   const window = new BrowserWindow({
     width: restored?.width ?? 1480,
     height: restored?.height ?? 920,
     ...(restored ? { x: restored.x, y: restored.y } : {}),
-    minWidth: 1100,
+    minWidth,
     minHeight: 720,
     show: false,
     backgroundColor: colors.background,
@@ -537,7 +552,7 @@ function createWindow(confirmUpdatedStartup = false, initialView?: string): Brow
     titleBarOverlay: {
       color: "#00000000",
       symbolColor: colors.symbols,
-      height: 48
+      height: mono ? 60 : 48
     },
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -622,9 +637,9 @@ function emitSettingsChanged(settings: AppSettings): void {
 }
 
 nativeTheme.on("updated", () => {
-  const colors = effectColors[store.getSettings().effectMode];
+  const effect = store.getSettings().effectMode;
   for (const window of [mainWindow, quickSearchWindow, forceDeleteWindow, uninstallRestoreWindow]) {
-    if (window && !window.isDestroyed()) applyWindowMaterial(window, colors.background);
+    if (window && !window.isDestroyed()) applyNativeEffect(effect, window);
   }
 });
 
@@ -730,7 +745,7 @@ function createForceDeleteWindow(): BrowserWindow {
     frame: false,
     minimizable: true,
     maximizable: false,
-    backgroundColor: effectColors[settings.effectMode].background,
+    backgroundColor: nativeEffectColors(settings.effectMode).background,
     icon: applicationIconPath(),
     title: forceDeleteWindowTitle(settings.language),
     webPreferences: {
@@ -811,7 +826,7 @@ function createQuickSearchWindow(): BrowserWindow {
   }
   const settings = store.getSettings();
   const strings = nativeStrings(settings.language);
-  const colors = effectColors[settings.effectMode];
+  const colors = nativeEffectColors(settings.effectMode);
   const restored = restoreWindowBounds(
     store.getUiLayout().quickSearchWindowBounds,
     1080,
@@ -868,7 +883,7 @@ function openQuickSearch(): void {
 function createUninstallRestoreWindow(): BrowserWindow {
   const settings = store.getSettings();
   const strings = nativeStrings(settings.language);
-  const colors = effectColors[settings.effectMode];
+  const colors = nativeEffectColors(settings.effectMode);
   const window = new BrowserWindow({
     width: 940,
     height: 700,
@@ -1038,7 +1053,9 @@ function createTray(): void {
       submenu: ([
         ["aurora", strings.aurora],
         ["matrix", strings.matrix],
-        ["calm", strings.calm],
+        ["mono-gallery", strings.monoGallery],
+        ["mono-gallery-light", strings.monoGalleryLight],
+        ["mono-gallery-dark", strings.monoGalleryDark],
         ["ember", strings.ember],
         ["ivory", strings.ivory]
       ] as const).map(([effectMode, label]) => ({
@@ -1046,12 +1063,7 @@ function createTray(): void {
         type: "radio" as const,
         checked: settings.effectMode === effectMode,
         icon: createTrayMenuIcon(
-          `theme-${effectMode}` as
-            | "theme-aurora"
-            | "theme-matrix"
-            | "theme-calm"
-            | "theme-ember"
-            | "theme-ivory"
+          isMonoGallery(effectMode) ? "theme-mono-gallery" : `theme-${effectMode}`
         ),
         click: () => {
           void serializeSettingsUpdate(() => store.updateSettings({ effectMode })).then((updated) => {

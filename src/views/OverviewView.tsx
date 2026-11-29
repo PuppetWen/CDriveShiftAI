@@ -40,7 +40,7 @@ export function OverviewView({
   const { feedback, openFromDoubleClick, classNameFor } = usePathOpenFeedback(notify);
   const systemDrive =
     overview?.drives.find((drive) => drive.root.toUpperCase() === "C:\\") ?? overview?.drives[0];
-  const usedRatio = systemDrive ? systemDrive.usedBytes / systemDrive.totalBytes : 0;
+  const usedRatio = systemDrive?.totalBytes ? systemDrive.usedBytes / systemDrive.totalBytes : 0;
   const reclaimed = history
     .filter((record) => record.stage === "linked")
     .reduce((sum, record) => sum + record.totalBytes, 0);
@@ -61,10 +61,11 @@ export function OverviewView({
       />
 
       <section className="hero-grid">
-        <article className="drive-hero glass-card">
+        <article className="drive-hero glass-card" aria-busy={!overview}>
           <div className="drive-ring-wrap">
             <div
               className="drive-ring"
+              aria-hidden="true"
               style={{ "--used": `${Math.min(100, usedRatio * 100)}%` } as React.CSSProperties}
             >
               <div>
@@ -85,7 +86,14 @@ export function OverviewView({
                 <p>
                   {ui(`已使用 ${formatBytes(systemDrive.usedBytes)}，共 ${formatBytes(systemDrive.totalBytes)}`, `${formatBytes(systemDrive.usedBytes)} used of ${formatBytes(systemDrive.totalBytes)}`)}
                 </p>
-                <div className="capacity-bar">
+                <div
+                  className="capacity-bar"
+                  role="meter"
+                  aria-label={ui("系统盘已用容量", "System drive used capacity")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(Math.min(100, usedRatio * 100))}
+                >
                   <span style={{ width: `${Math.min(100, usedRatio * 100)}%` }} />
                 </div>
                 <div className="capacity-labels">

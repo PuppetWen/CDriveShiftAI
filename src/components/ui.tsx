@@ -54,6 +54,8 @@ export type ToastItem = {
   message: string;
 };
 
+export const toastDuration = 3_200;
+
 export function Toasts({
   items,
   dismiss

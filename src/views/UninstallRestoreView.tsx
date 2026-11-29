@@ -8,7 +8,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { api } from "../lib/api";
-import { effectBackgrounds, isLightEffect } from "../lib/effects";
+import { applyEffect } from "../lib/effects";
 import { formatBytes } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { applyTextScale } from "../lib/textScale";
@@ -44,9 +44,7 @@ export function UninstallRestoreView() {
     let changed = false;
     const applySettings = (settings: AppSettings) => {
       applyTextScale(settings.uiScale);
-      document.documentElement.dataset.effect = settings.effectMode;
-      document.documentElement.style.background = effectBackgrounds[settings.effectMode];
-      document.documentElement.style.colorScheme = isLightEffect(settings.effectMode) ? "light" : "dark";
+      applyEffect(settings.effectMode);
     };
     const offSettings = api.onSettingsChanged((settings) => {
       changed = true;

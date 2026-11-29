@@ -60,6 +60,7 @@ import { Badge, EmptyState } from "../components/ui";
 import { api } from "../lib/api";
 import { formatBytes, formatDate } from "../lib/format";
 import { useI18n, type TranslationKey } from "../lib/i18n";
+import { isContextMenuKey } from "../lib/overlayFocus";
 import { useVirtualList } from "../lib/virtual-list";
 import { useResultSelection } from "../lib/result-selection";
 import {
@@ -598,13 +599,14 @@ export function SearchView({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === "k") {
         event.preventDefault();
         searchInputRef.current?.focus();
         return;
       }
       const active = document.activeElement;
+      if (event.key === "Enter" && active?.closest('button:not([role="menuitem"]), a[href], summary')) return;
       if (
         active instanceof HTMLInputElement ||
         active instanceof HTMLTextAreaElement ||
@@ -1597,15 +1599,30 @@ export function SearchView({
     }
   };
 
-  const showResultMenu = (event: MouseEvent, item: SearchResult) => {
+  const showResultMenu = (event: MouseEvent<HTMLElement> | ReactKeyboardEvent<HTMLElement>, item: SearchResult) => {
     event.preventDefault();
     event.stopPropagation();
+    event.currentTarget.focus({ preventScroll: true });
     resultSelection.selectContextPath(item.path);
+    const anchor = "clientX" in event ? { x: event.clientX, y: event.clientY } : event.currentTarget.getBoundingClientRect();
     setContextMenu({
       item,
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 360)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 650))
+      x: Math.max(8, Math.min(anchor.x, window.innerWidth - 360)),
+      y: Math.max(8, Math.min(anchor.y, window.innerHeight - 650))
     });
+  };
+
+  const handleResultKey = (event: ReactKeyboardEvent<HTMLElement>, item: SearchResult) => {
+    if (event.target !== event.currentTarget) return;
+    if (isContextMenuKey(event)) {
+      showResultMenu(event, item);
+    } else if (event.key === "Enter" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      void openPath(item.path);
+    } else if (event.key === " ") {
+      event.preventDefault();
+      resultSelection.selectPath(item.path, event.ctrlKey || event.metaKey);
+    }
   };
 
   const removeResult = useCallback((targetPath: string) => {
@@ -2648,7 +2665,10 @@ export function SearchView({
                     onClick={(event) => resultSelection.selectPath(item.path, event.ctrlKey || event.metaKey)}
                     onDoubleClick={(event) => openFromDoubleClick(event, item.path)}
                     onContextMenu={(event) => showResultMenu(event, item)}
+                    onKeyDown={(event) => handleResultKey(event, item)}
                     role="option"
+                    tabIndex={0}
+                    aria-haspopup="menu"
                     aria-selected={selectedPaths.has(item.path)}
                   >
                     <div className="result-name-cell">
@@ -2769,7 +2789,10 @@ export function SearchView({
                     onClick={(event) => resultSelection.selectPath(item.path, event.ctrlKey || event.metaKey)}
                     onDoubleClick={(event) => openFromDoubleClick(event, item.path)}
                     onContextMenu={(event) => showResultMenu(event, contextItem)}
+                    onKeyDown={(event) => handleResultKey(event, contextItem)}
                     role="option"
+                    tabIndex={0}
+                    aria-haspopup="menu"
                     aria-selected={selectedPaths.has(item.path)}
                   >
                     <div className="file-type-icon file">

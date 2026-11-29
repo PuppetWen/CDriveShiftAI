@@ -351,7 +351,7 @@ export interface OwnershipMapResult {
 }
 
 export interface AppSettings {
-  effectMode: "aurora" | "matrix" | "calm" | "ember" | "ivory";
+  effectMode: import("./effect-mode").EffectMode;
   language: AppLanguage;
   uiScale: UiScale;
   launchAtLogin: boolean;

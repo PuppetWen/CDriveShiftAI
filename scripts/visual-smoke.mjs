@@ -5,7 +5,12 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const workspace = path.resolve(import.meta.dirname, "..");
-const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const chromePath = [
+  process.env.CHROME_PATH,
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+].find((candidate) => candidate && existsSync(candidate));
+if (!chromePath) throw new Error("Install a browser or set CHROME_PATH to an existing local browser");
 const argPreviewUrl = process.argv[2];
 const defaultPreviewUrl = "http://127.0.0.1:5173/?view=overview";
 const distFallbackUrl = `${pathToFileURL(path.join(workspace, "dist", "index.html")).toString()}?view=overview`;
@@ -193,15 +198,8 @@ try {
     220
   );
   const requestedEffect = new URL(previewUrl).searchParams.get("effect");
-  if (["aurora", "matrix", "calm", "ember", "ivory"].includes(requestedEffect)) {
-    const labels = {
-      aurora: "方块",
-      matrix: "科技",
-      calm: "晶境",
-      ember: "熔橙",
-      ivory: "暖瓷"
-    };
-    await clickButton(labels[requestedEffect]);
+  const supportedEffects = ["aurora", "matrix", "ember", "ivory", "mono-gallery", "mono-gallery-dark", "mono-gallery-light"];
+  if (supportedEffects.includes(requestedEffect)) {
     await waitFor(`document.documentElement.dataset.effect === ${JSON.stringify(requestedEffect)}`);
   }
   const requestedView = new URL(previewUrl).searchParams.get("view") || "overview";
@@ -505,8 +503,8 @@ try {
     await capture("cdriveshiftai-search-regex-assistant.png");
     await clickButton("添加书签");
     await waitFor('document.querySelectorAll(".search-bookmark-chip").length === 1');
-    await clickButton("晶境");
-    await waitFor('document.documentElement.dataset.effect === "calm"');
+    await clickButton("暖瓷");
+    await waitFor('document.documentElement.dataset.effect === "ivory"');
     await evaluate(`(() => {
       if (document.querySelector(".search-bookmark-dropdown")) return true;
       const toggle = document.querySelector(".search-bookmark-toggle");
@@ -528,7 +526,7 @@ try {
       return true;
     })()`);
     await waitFor('document.querySelector(".bookmark-context-menu") !== null');
-    await capture("cdriveshiftai-bookmark-folder-menu-crystal.png");
+    await capture("cdriveshiftai-bookmark-folder-menu-ivory.png");
     await clickButton("新建书签文件夹");
     await waitFor('document.querySelector(".bookmark-folder-chip input") !== null');
     await evaluate(`(() => {
@@ -641,8 +639,8 @@ try {
     }
     await capture("cdriveshiftai-search-bookmarks-collapsed.png");
 
-    await clickButton("晶境");
-    await waitFor('document.documentElement.dataset.effect === "calm"');
+    await clickButton("暖瓷");
+    await waitFor('document.documentElement.dataset.effect === "ivory"');
     const pathRect = await evaluate(`(() => {
       const path = document.querySelector(".result-path-cell");
       if (!path) return null;
@@ -680,7 +678,7 @@ try {
     if (pathTooltipLayout.right > pathTooltipLayout.viewportWidth + 1 || pathTooltipLayout.bottom > pathTooltipLayout.viewportHeight + 1) {
       throw new Error(`Search result path tooltip escaped the viewport: ${JSON.stringify(pathTooltipLayout)}`);
     }
-    await capture("cdriveshiftai-search-result-tooltip-crystal.png");
+    await capture("cdriveshiftai-search-result-tooltip-ivory.png");
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 4, y: 4 });
     await waitFor('document.querySelector(".themed-tooltip") === null', true, 12);
     await clickButton("方块");
@@ -784,7 +782,7 @@ try {
     for (const [label, effect, fileName] of [
       ["方块", "aurora", "cdriveshiftai-properties-blockworld.png"],
       ["科技", "matrix", "cdriveshiftai-properties-technology.png"],
-      ["晶境", "calm", "cdriveshiftai-properties-crystal.png"]
+      ["暖瓷", "ivory", "cdriveshiftai-properties-ivory.png"]
     ]) {
       await evaluate(`(() => {
         const button = [...document.querySelectorAll(".effect-switcher button")]
@@ -1081,9 +1079,9 @@ try {
     await capture("cdriveshiftai-migration-progress-technology.png");
     await wait(1_150);
     await waitFor('document.querySelector(".migration-live.stage-switching") !== null');
-    await clickButton("晶境");
-    await waitFor('document.documentElement.dataset.effect === "calm"');
-    await capture("cdriveshiftai-migration-progress-crystal.png");
+    await clickButton("暖瓷");
+    await waitFor('document.documentElement.dataset.effect === "ivory"');
+    await capture("cdriveshiftai-migration-progress-ivory.png");
     await waitFor('document.querySelector(".migration-live.stage-linked") !== null', true, 20);
     await clickButton("方块");
     await waitFor('document.documentElement.dataset.effect === "aurora"');
@@ -1136,7 +1134,7 @@ try {
     await capture("cdriveshiftai-analyze.png");
     for (const [label, effect, fileName] of [
       ["科技", "matrix", "cdriveshiftai-analyze-technology.png"],
-      ["晶境", "calm", "cdriveshiftai-analyze-crystal.png"],
+      ["暖瓷", "ivory", "cdriveshiftai-analyze-ivory.png"],
       ["方块", "aurora", "cdriveshiftai-analyze-blockworld.png"]
     ]) {
       await clickButton(label);
@@ -1186,7 +1184,7 @@ try {
     const ownershipScenes = [
       ["方块", "aurora", "cdriveshiftai-ownership-menu-blockworld.png"],
       ["科技", "matrix", "cdriveshiftai-ownership-menu-technology.png"],
-      ["晶境", "calm", "cdriveshiftai-ownership-menu-crystal.png"]
+      ["暖瓷", "ivory", "cdriveshiftai-ownership-menu-ivory.png"]
     ];
     for (const [label, effect, fileName] of ownershipScenes) {
       await clickButton(label);
@@ -1249,7 +1247,7 @@ try {
   const providerScenes = [
     ["方块", "aurora", "cdriveshiftai-provider-picker-blockworld.png"],
     ["科技", "matrix", "cdriveshiftai-provider-picker-technology.png"],
-    ["晶境", "calm", "cdriveshiftai-provider-picker-crystal.png"]
+    ["暖瓷", "ivory", "cdriveshiftai-provider-picker-ivory.png"]
   ];
   for (const [label, effect, fileName] of providerScenes) {
     await clickButton(label);
@@ -1305,7 +1303,7 @@ try {
 
   const scenes = [
     ["科技", "matrix", "cdriveshiftai-effect-technology.png"],
-    ["晶境", "calm", "cdriveshiftai-effect-crystal.png"],
+    ["暖瓷", "ivory", "cdriveshiftai-effect-ivory.png"],
     ["方块", "aurora", "cdriveshiftai-effect-blockworld.png"]
   ];
   for (const [label, effect, fileName] of scenes) {

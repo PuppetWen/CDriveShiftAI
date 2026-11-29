@@ -17,6 +17,7 @@ import {
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { forceDeleteGuidance, SAFE_MODE_HELP_URL } from "../lib/force-delete-guidance";
+import { handleDialogKey, useOverlayFocus } from "../lib/overlayFocus";
 import type { ForceDeletePreview } from "../types";
 
 interface ForceDeleteDialogProps {
@@ -45,6 +46,8 @@ export function ForceDeleteDialog({
   const [analysis, setAnalysis] = useState("");
   const analysisRequest = useRef(0);
   const deletingRef = useRef(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  useOverlayFocus(dialogRef);
 
   useEffect(() => {
     let active = true;
@@ -80,12 +83,10 @@ export function ForceDeleteDialog({
   }, [path, previewRequest, ui]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !deleting) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleting, onClose]);
+    if (deleting && !dialogRef.current?.contains(document.activeElement)) {
+      dialogRef.current?.focus();
+    }
+  }, [deleting]);
 
   const execute = async () => {
     if (!preview || previewForPath !== path || !confirmed || deletingRef.current || loading || analyzing) return;
@@ -173,10 +174,13 @@ export function ForceDeleteDialog({
       }}
     >
       <section
+        ref={dialogRef}
         className="force-delete-dialog"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="force-delete-title"
+        onKeyDown={(event) => handleDialogKey(event, deleting ? undefined : onClose)}
       >
         <header>
           <div className="force-delete-title-icon"><ShieldAlert size={22} /></div>
@@ -184,7 +188,7 @@ export function ForceDeleteDialog({
             <small>{ui("不可恢复操作", "IRREVERSIBLE ACTION")}</small>
             <h2 id="force-delete-title">{ui("强制永久删除", "Force permanent deletion")}</h2>
           </div>
-          <button type="button" onClick={onClose} disabled={deleting} aria-label={ui("关闭", "Close")}>
+          <button type="button" data-overlay-focus onClick={onClose} disabled={deleting} aria-label={ui("关闭", "Close")}>
             <X size={17} />
           </button>
         </header>
@@ -199,7 +203,7 @@ export function ForceDeleteDialog({
           </div>
 
           {loading && (
-            <div className="force-delete-state">
+            <div className="force-delete-state" role="status" aria-busy="true">
               <LoaderCircle className="spin" size={24} />
               <strong>{ui("正在检查占用进程和路径风险…", "Checking related processes and path risk…")}</strong>
             </div>

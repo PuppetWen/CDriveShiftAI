@@ -11,10 +11,10 @@ import {
 import { Bot, CloudOff, Database, Palette, ShieldCheck } from "lucide-react";
 import { api } from "./lib/api";
 import {
-  effectBackgrounds,
+  applyEffect,
   effectDefinitions,
-  isEffectMode,
-  isLightEffect
+  effectFamily,
+  initialEffectMode
 } from "./lib/effects";
 import { setAppLanguage, useI18n, type TranslationKey } from "./lib/i18n";
 import { applyTextScale } from "./lib/textScale";
@@ -31,7 +31,7 @@ import type {
 } from "./types";
 import { BackgroundFX } from "./components/BackgroundFX";
 import { Sidebar } from "./components/Sidebar";
-import { Toasts, type ToastItem } from "./components/ui";
+import { Toasts, toastDuration, type ToastItem } from "./components/ui";
 import { OverviewView } from "./views/OverviewView";
 
 const ForceDeleteDialog = lazy(() => import("./components/ForceDeleteDialog").then((module) => ({ default: module.ForceDeleteDialog })));
@@ -63,11 +63,6 @@ const fallbackStatus: IndexerStatus = {
   root: "All local drives",
   message: "Connecting to the index service"
 };
-
-function initialEffectMode(): EffectMode {
-  const value = document.documentElement.dataset.effect;
-  return isEffectMode(value) ? value : "aurora";
-}
 
 function initialView(): ViewId {
   const requested = new URLSearchParams(window.location.search).get("view") as ViewId | null;
@@ -120,10 +115,10 @@ export default function App() {
 
   const notify = useCallback((type: ToastItem["type"], message: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1_000);
-    setToasts((items) => [...items.slice(-3), { id, type, message }]);
+    setToasts((items) => [...items.slice(-1), { id, type, message }]);
     window.setTimeout(() => {
       setToasts((items) => items.filter((item) => item.id !== id));
-    }, 4_500);
+    }, toastDuration);
   }, []);
 
   const refreshHistory = useCallback(async () => {
@@ -340,18 +335,13 @@ export default function App() {
   useEffect(() => api.onTextScalePreview(applyTextScale), []);
 
   useEffect(() => {
-    document.documentElement.dataset.effect = effectMode;
-    document.documentElement.style.background = effectBackgrounds[effectMode];
-    document.documentElement.style.colorScheme = isLightEffect(effectMode) ? "light" : "dark";
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", effectBackgrounds[effectMode]);
+    applyEffect(effectMode);
     document.title = `CDriveShiftAI · ${t("app.tagline")}`;
   }, [effectMode, t]);
 
   const switchEffect = useCallback(
     async (mode: EffectMode) => {
-      if (!settings) return;
+      if (!settings || effectFamily(settings.effectMode) === mode) return;
       const request = ++effectRequest.current;
       const previous = settings;
       const optimistic = { ...settings, effectMode: mode };
@@ -528,7 +518,8 @@ export default function App() {
               {effectDefinitions.map(({ id: mode }) => (
                 <button
                   type="button"
-                  className={effectMode === mode ? "active" : ""}
+                  className={effectFamily(effectMode) === mode ? "active" : ""}
+                  aria-pressed={effectFamily(effectMode) === mode}
                   onClick={() => void switchEffect(mode)}
                   key={mode}
                 >

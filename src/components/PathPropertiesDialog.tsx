@@ -24,6 +24,7 @@ import { createPortal } from "react-dom";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { formatBytes } from "../lib/format";
+import { handleDialogKey, useOverlayFocus } from "../lib/overlayFocus";
 import type { PathProperties } from "../types";
 
 interface PathPropertiesDialogProps {
@@ -81,7 +82,8 @@ export function PathPropertiesDialog({
   const [newName, setNewName] = useState("");
   const [renameBusy, setRenameBusy] = useState(false);
   const [position, setPosition] = useState(centeredPosition);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  useOverlayFocus(dialogRef);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -116,14 +118,6 @@ export function PathPropertiesDialog({
       active = false;
     };
   }, [activePath]);
-
-  useEffect(() => {
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", keyboard);
-    return () => window.removeEventListener("keydown", keyboard);
-  }, [onClose]);
 
   useEffect(() => {
     const move = (event: MouseEvent | PointerEvent) => {
@@ -258,10 +252,12 @@ export function PathPropertiesDialog({
         ref={dialogRef}
         className="path-properties-dialog"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-label={ui(`${properties?.name ?? activePath} 的属性`, `Properties for ${properties?.name ?? activePath}`)}
         style={{ left: position.x, top: position.y }}
         onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => handleDialogKey(event, onClose)}
       >
         <header
           className="path-properties-titlebar"
@@ -288,7 +284,7 @@ export function PathPropertiesDialog({
             <MousePointer2 size={12} />
             {ui("拖动窗口", "Drag window")}
           </div>
-          <button type="button" onClick={onClose} aria-label={ui("关闭属性窗口", "Close properties")}>
+          <button type="button" data-overlay-focus onClick={onClose} aria-label={ui("关闭属性窗口", "Close properties")}>
             <X size={18} />
           </button>
         </header>
@@ -301,7 +297,7 @@ export function PathPropertiesDialog({
               <span>{error}</span>
             </div>
           ) : !properties ? (
-            <div className="path-properties-loading">
+            <div className="path-properties-loading" role="status" aria-busy="true">
               <i />
               <strong>{ui("正在读取文件系统信息", "Reading file system information")}</strong>
               <span>{ui("大型目录的容量与项目数量统计可能需要一点时间。", "Size and item counts for large folders may take a moment.")}</span>

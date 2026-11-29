@@ -1,4 +1,6 @@
-export type EffectMode = "aurora" | "matrix" | "calm" | "ember" | "ivory";
+import type { EffectMode } from "../electron/effect-mode";
+
+export type { EffectMode };
 export type ViewId =
   | "overview"
   | "search"

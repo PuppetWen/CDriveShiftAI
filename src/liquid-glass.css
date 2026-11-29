@@ -1,6 +1,7 @@
 /* Shared optical material. Theme identity stays in styles.css; this file owns
    transmission, edge lighting and contrast for every application window. */
 :root[data-effect] {
+  color-scheme: dark;
   --glass-panel: color-mix(in srgb, var(--surface-solid) 46%, transparent);
   --glass-control: color-mix(in srgb, var(--surface-solid) 32%, transparent);
   --glass-overlay: color-mix(in srgb, var(--surface-solid) 80%, transparent);
@@ -52,7 +53,8 @@
   --glass-on-accent: #34170a;
 }
 
-:root:is([data-effect="calm"], [data-effect="ivory"]) {
+:root[data-effect="ivory"] {
+  color-scheme: light;
   --radius: 20px;
   --glass-panel: color-mix(in srgb, var(--surface-solid) 48%, transparent);
   --glass-control: color-mix(in srgb, var(--surface-solid) 38%, transparent);
@@ -67,15 +69,6 @@
   --glass-backdrop: rgba(47, 65, 83, .16);
   --glass-on-accent: #fff;
   --glass-accent-highlight: rgba(255, 255, 255, .07);
-}
-
-:root[data-effect="calm"] {
-  --muted: #405b69;
-  --dim: #536c79;
-  --mint: #087577;
-  --blue: #32638e;
-  --amber: #875820;
-  --good: #17674e;
 }
 
 :root[data-effect="ivory"] {
