@@ -10,6 +10,29 @@ const previousReleases: Array<{
   en: Omit<BundledReleaseNote, "version">;
 }> = [
   {
+    version: "0.2.9",
+    zh: {
+      summary: "调整单色图鉴的控件尺寸、强调色和悬停反馈。",
+      sections: [{
+        title: "Mono Gallery（单色图鉴）",
+        items: [
+          "缩小桌面按钮和开关，使用紫色强调主操作，蓝色标示部分图标，琥珀色标示危险操作。",
+          "鼠标悬停时强化卡片边线和控件反馈，部分表面会随指针轻微提亮。触控和减少动效模式下停用指针反光。"
+        ]
+      }]
+    },
+    en: {
+      summary: "Refine Mono Gallery control sizes, accent colors, and hover feedback.",
+      sections: [{
+        title: "Mono Gallery",
+        items: [
+          "Use smaller desktop buttons and switches, violet for primary actions, blue on selected icons, and amber for destructive actions.",
+          "Strengthen hover feedback and let selected surfaces brighten subtly under the pointer. Pointer highlights are disabled for touch and reduced motion."
+        ]
+      }]
+    }
+  },
+  {
     version: "0.2.8",
     zh: {
       summary: "新增 Mono Gallery（单色图鉴）主题，替换晶境主题。",

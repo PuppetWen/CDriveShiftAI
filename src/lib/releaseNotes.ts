@@ -7,28 +7,28 @@ export interface BundledReleaseNote {
 }
 
 export const bundledReleaseNotes: BundledReleaseNote = {
-  "version": "0.2.9",
-  "summary": "调整单色图鉴的控件尺寸、强调色和悬停反馈。",
+  "version": "0.3.0",
+  "summary": "四套原有主题共用单色图鉴的悬停反馈和指针高光。",
   "sections": [
     {
-      "title": "Mono Gallery（单色图鉴）",
+      "title": "主题交互",
       "items": [
-        "缩小桌面按钮和开关，使用紫色强调主操作，蓝色标示部分图标，琥珀色标示危险操作。",
-        "鼠标悬停时强化卡片边线和控件反馈，部分表面会随指针轻微提亮。触控和减少动效模式下停用指针反光。"
+        "方块、科技、熔橙和暖瓷沿用各自配色，共享单色图鉴的卡片提亮、按钮反馈和指针高光。",
+        "指针高光适用于支持悬停的精确指针。触控或开启减少动效时停用高光。"
       ]
     }
   ]
 };
 
 export const bundledReleaseNotesEnglish: BundledReleaseNote = {
-  "version": "0.2.9",
-  "summary": "Refine Mono Gallery control sizes, accent colors, and hover feedback.",
+  "version": "0.3.0",
+  "summary": "Bring Mono Gallery’s hover feedback and pointer highlights to the four existing themes.",
   "sections": [
     {
-      "title": "Mono Gallery",
+      "title": "Theme interactions",
       "items": [
-        "Use smaller desktop buttons and switches, violet for primary actions, blue on selected icons, and amber for destructive actions.",
-        "Strengthen hover feedback and let selected surfaces brighten subtly under the pointer. Pointer highlights are disabled for touch and reduced motion."
+        "Pixel, Tech, Ember, and Ivory share Mono Gallery’s card highlights, button feedback, and pointer highlights while keeping their own palettes.",
+        "Pointer highlights require a fine pointer that supports hover. Touch and reduced motion disable the highlights."
       ]
     }
   ]

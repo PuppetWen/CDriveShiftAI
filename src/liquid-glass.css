@@ -135,12 +135,6 @@
   box-shadow: var(--glass-inset);
 }
 
-:root[data-effect]:where(:not([data-effect^="mono-gallery"])) :is(.nav-item:hover, .secondary-button:hover:not(:disabled), .effect-card:hover, .action-card:hover, .drive-tile:hover) {
-  border-color: var(--border-strong);
-  background: var(--glass-sheen), color-mix(in srgb, var(--mint) 9%, var(--glass-control));
-  box-shadow: var(--glass-inset), var(--glass-shadow);
-}
-
 :root[data-effect] :is(.nav-item.active, .settings-module-nav > button.active, .effect-card.active) {
   border-color: var(--border-strong);
   color: var(--text);
@@ -230,8 +224,6 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), 0 5px 16px color-mix(in srgb, var(--mint) 17%, transparent);
   text-shadow: none;
 }
-:root[data-effect] .primary-button:active:not(:disabled) { transform: translateY(1px); }
-
 /* Toolbars and filter bands must not stack nearly opaque painted panels. */
 :root[data-effect] :is(.search-filter-workbench, .search-filter-workbench-row) { background: transparent; }
 :root[data-effect] :is(.search-filter-group, .search-toolbar, .search-options-row, .regex-assistant,
@@ -343,11 +335,59 @@
 }
 :root[data-effect] ::selection { color: var(--text); background: color-mix(in srgb, var(--mint) 28%, var(--surface-solid)); }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root[data-effect]:where(:not([data-effect^="mono-gallery"])) :is(.glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog)[data-glass-lit="true"] {
-    background-image:
-      radial-gradient(ellipse 260px 160px at var(--glass-pointer-x) var(--glass-pointer-y), color-mix(in srgb, var(--glass-highlight) 35%, transparent), transparent 72%),
-      var(--glass-sheen);
+:root[data-effect] :is(.glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button) {
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(.16, 1, .3, 1),
+    border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+:root[data-effect] :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card, .settings-module-nav > button):active:not(:disabled) {
+  opacity: .78;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-effect] :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card, .settings-module-nav > button):active:not(:disabled) {
+    transform: scale(.98);
+    transition-duration: 45ms;
+    transition-timing-function: cubic-bezier(.2, .8, .2, 1);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-effect]:where(:not([data-effect^="mono-gallery"])) {
+    & :is(.glass-card, .effect-card, .settings-module-nav > button, .secondary-button, .nav-item):hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--mint) 58%, var(--glass-border));
+      background: var(--glass-reflection, none), var(--glass-sheen), color-mix(in srgb, var(--mint) 10%, var(--glass-control));
+      box-shadow: var(--glass-inset), var(--glass-shadow), 0 6px 18px color-mix(in srgb, var(--mint) 15%, transparent);
+    }
+    & .primary-button:hover:not(:disabled) {
+      border-color: var(--glass-button-accent, var(--mint-bright));
+      box-shadow: var(--glass-inset), 0 6px 18px color-mix(in srgb, var(--glass-button-accent, var(--mint)) 30%, transparent);
+    }
+    & .primary-button:is(.danger, .danger-action) { --glass-button-accent: var(--danger); }
+    & label:hover > input:not(:disabled) + .toggle {
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--mint) 45%, transparent);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-effect] :is(.primary-button, .secondary-button, .action-card, .drive-tile, .effect-card, .settings-module-nav > button):hover:not(:disabled, :active) {
+    transform: translateY(-2px);
+  }
+
+  :root[data-effect]:where(:not([data-effect^="mono-gallery"])) {
+    & :is(.glass-card, .effect-card, .settings-module-nav > button, .secondary-button, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog)[data-glass-lit="true"] {
+      --glass-reflection: radial-gradient(ellipse 220px 140px at var(--glass-pointer-x) var(--glass-pointer-y), color-mix(in srgb, var(--mint) 21%, transparent), transparent 74%);
+      background-image: var(--glass-reflection), var(--glass-sheen);
+    }
+    & .primary-button[data-glass-lit="true"]::before {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(ellipse 90px 58px at var(--glass-pointer-x) var(--glass-pointer-y), var(--glass-accent-highlight), transparent 78%);
+      pointer-events: none;
+      content: "";
+    }
   }
 }
 

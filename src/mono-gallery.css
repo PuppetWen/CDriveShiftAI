@@ -51,10 +51,8 @@
   --mono-gap: clamp(12px, 1.3vw, 20px);
   --mono-enter: cubic-bezier(.16, 1, .3, 1);
   --mono-spring: cubic-bezier(.3, 1.45, .5, 1);
-  --mono-press: cubic-bezier(.2, .8, .2, 1);
   --mono-dialog-time: 380ms;
   --mono-return-time: 420ms;
-  --mono-press-time: 45ms;
   --mono-hover-time: 180ms;
   --mono-button-height: 32px;
   --mono-toggle-width: 44px;
@@ -521,12 +519,6 @@
   & :is(button:not(:disabled), .glass-card) {
     transition: opacity var(--mono-hover-time) ease, transform 220ms var(--mono-enter), border-color var(--mono-hover-time) ease, background-color var(--mono-hover-time) ease, box-shadow var(--mono-hover-time) ease;
   }
-  & :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card):active:not(:disabled) {
-    opacity: .78;
-    transform: scale(.98);
-    transition-duration: var(--mono-press-time);
-    transition-timing-function: var(--mono-press);
-  }
 }
 
 :root[data-effect^="mono-gallery"][data-utility="force-delete"] {
@@ -593,18 +585,11 @@
       border-color: var(--mono-accent);
       box-shadow: 0 0 0 3px var(--mono-accent-soft);
     }
-    & :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card):active:not(:disabled) {
-      opacity: .78;
-      transform: scale(.98);
-    }
   }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :root[data-effect^="mono-gallery"] {
-    & :is(.primary-button, .secondary-button, .action-card, .drive-tile, .effect-card, .settings-module-nav > button):hover:not(:disabled, :active) {
-      transform: translateY(-2px);
-    }
     & :is(.glass-card, .effect-card, .settings-module-nav > button, .secondary-button)[data-glass-lit="true"] {
       background-image: radial-gradient(ellipse 220px 140px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-pointer-light), transparent 74%);
     }

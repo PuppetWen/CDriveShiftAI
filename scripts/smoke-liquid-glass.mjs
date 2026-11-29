@@ -22,6 +22,11 @@ const chromePath = [process.env.CHROME_PATH,
 ].find((candidate) => candidate && existsSync(candidate));
 assert(chromePath, "Install a browser or set CHROME_PATH to an existing local browser");
 const themes = [["aurora", "方块"], ["matrix", "科技"], ["ember", "熔橙"], ["ivory", "暖瓷"]];
+const themeAccents = { aurora: "#efc464", matrix: "#55edfa", ember: "#ff7a2f", ivory: "#ac402c" };
+const primaryButton = ".page-heading .primary-button";
+const actionCard = ".overview-page .action-card";
+const settingsModule = ".settings-module-nav > button:nth-child(2)";
+const neutralHeading = ".page-heading h1";
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const temporaryRoot = path.join(workspace, ".cdriveshiftai-data/test-temp");
 await mkdir(temporaryRoot, { recursive: true });
@@ -37,12 +42,16 @@ const port = await new Promise((resolve, reject) => {
 });
 const chrome = spawn(chromePath, ["--headless=new", `--remote-debugging-port=${port}`,
   "--remote-allow-origins=*", `--user-data-dir=${profile}`, "--no-first-run",
+  "--disable-sync", "--disable-features=msAutoSignIn", "--edge-skip-compat-layer-relaunch",
   "--allow-file-access-from-files", "--disable-background-networking", "--disable-default-apps",
-  "--window-size=1600,1000", "about:blank"], { stdio: "ignore", windowsHide: true });
+  "--window-size=1600,1000", "about:blank"], {
+    stdio: "ignore", windowsHide: true,
+    env: { ...process.env, TEMP: profile, TMP: profile, LOCALAPPDATA: profile, APPDATA: profile }
+  });
 let socket;
 let sequence = 0;
 const pending = new Map();
-const report = { previewUrl, baseline, scenes: [], contrast: [], reflections: [], accessibility: [], runtimeErrors: [] };
+const report = { previewUrl, baseline, scenes: [], contrast: [], reflections: [], hover: [], pointerPreferences: [], accessibility: [], runtimeErrors: [] };
 
 function send(method, params = {}) {
   return new Promise((resolve, reject) => {
@@ -138,6 +147,120 @@ async function hoverPath() {
     return { count: targets.length, path: targets[0]?.matches(".path-input") || false,
       x: targets[0]?.style.getPropertyValue("--glass-pointer-x"), y: targets[0]?.style.getPropertyValue("--glass-pointer-y") };
   })()`);
+}
+
+function pointerPoint(selector, horizontal = .5) {
+  return evaluate(`(() => {
+    const item = document.querySelector(${JSON.stringify(selector)});
+    const r = item.getBoundingClientRect();
+    return { x: r.left + r.width * ${horizontal}, y: r.top + r.height / 2 };
+  })()`);
+}
+
+async function movePointer(selector, horizontal) {
+  const point = await pointerPoint(selector, horizontal);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+}
+
+function hoverState(selector) {
+  return evaluate(`(() => {
+    const item = document.querySelector(${JSON.stringify(selector)});
+    const style = getComputedStyle(item);
+    const rect = item.getBoundingClientRect();
+    const lit = item.dataset.glassLit === "true";
+    return {
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--mint").trim(),
+      lit, x: item.style.getPropertyValue("--glass-pointer-x"), y: item.style.getPropertyValue("--glass-pointer-y"),
+      litCount: document.querySelectorAll('[data-glass-lit="true"]').length,
+      top: rect.top, width: rect.width, opacity: style.opacity,
+      border: style.borderColor, background: style.backgroundColor, shadow: style.boxShadow,
+      images: [style.backgroundImage, getComputedStyle(item, "::before").backgroundImage, getComputedStyle(item, "::after").backgroundImage],
+      hovered: item.matches(":hover"), duration: style.transitionDuration
+    };
+  })()`);
+}
+
+function hasSpotlight(idle, active) {
+  return active.images.some((image, index) => image.includes("radial-gradient(") && image !== idle.images[index]);
+}
+
+async function checkInteractiveHover(theme, selector) {
+  await movePointer(neutralHeading);
+  await delay(250);
+  const idle = await hoverState(selector);
+  await movePointer(selector);
+  await delay(300);
+  const active = await hoverState(selector);
+  const scene = { theme, selector, idle, active };
+  report.hover.push(scene);
+  assert.equal(active.accent, themeAccents[theme], `${theme} theme accent changed`);
+  assert.equal(active.accent, idle.accent);
+  assert(active.hovered && active.lit && active.litCount === 1, `${theme} ${selector} did not get an exclusive pointer reflection`);
+  assert(Math.abs(active.top - idle.top + 2) < .5, `${theme} ${selector} did not lift by 2 CSS px`);
+  assert.notEqual(active.border, idle.border, `${theme} ${selector} did not change its edge`);
+  assert.notEqual(active.shadow, idle.shadow, `${theme} ${selector} did not change its shadow`);
+  assert(hasSpotlight(idle, active), `${theme} ${selector} did not render a tracked spotlight`);
+  await movePointer(selector, .72);
+  await delay(80);
+  scene.moved = await hoverState(selector);
+  assert(Number.parseFloat(scene.moved.x) > Number.parseFloat(active.x), `${theme} ${selector} spotlight did not track horizontal pointer movement`);
+  assert.notDeepEqual(scene.moved.images, active.images, `${theme} ${selector} spotlight image did not move`);
+  if (selector === primaryButton) {
+    const point = await pointerPoint(selector);
+    const outside = await pointerPoint(neutralHeading);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 });
+    await delay(100);
+    scene.pressed = await hoverState(selector);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...outside, buttons: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...outside, button: "left", clickCount: 1 });
+    assert(Math.abs(scene.pressed.width / idle.width - .98) < .005, `${theme} primary button did not press to .98 scale`);
+    assert.equal(scene.pressed.opacity, "0.78", `${theme} primary button did not dim while pressed`);
+  }
+  if (selector === actionCard) await capture(`${theme}-interactive-hover`, [primaryButton, actionCard]);
+  await movePointer(neutralHeading);
+  await delay(300);
+  scene.leave = await hoverState(selector);
+  assert(!scene.leave.lit && !scene.leave.x && !scene.leave.y && scene.leave.litCount === 0, `${theme} ${selector} retained pointer tracking after leave`);
+  assert(Math.abs(scene.leave.top - idle.top) < .5, `${theme} ${selector} remained lifted after leave`);
+  assert.deepEqual(scene.leave.images, idle.images, `${theme} ${selector} retained a spotlight after leave`);
+}
+
+async function checkPointerPreferences(theme) {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  try {
+    assert(await evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches'), "Reduced motion emulation did not activate");
+    await checkNoPointerLift(theme, "reduced-motion");
+  } finally {
+    await send("Emulation.setEmulatedMedia", { features: [] });
+  }
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  try {
+    assert(await evaluate('matchMedia("(pointer: coarse)").matches'), "Coarse pointer emulation did not activate");
+    await checkNoPointerLift(theme, "coarse-pointer");
+  } finally {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
+}
+
+async function checkNoPointerLift(theme, preference) {
+  await movePointer(neutralHeading);
+  for (const selector of [primaryButton, actionCard]) {
+    const idle = await hoverState(selector);
+    if (preference === "coarse-pointer") {
+      const point = await pointerPoint(selector);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    } else {
+      await movePointer(selector);
+    }
+    await delay(250);
+    const active = await hoverState(selector);
+    report.pointerPreferences.push({ theme, preference, selector, idle, active });
+    assert(!active.lit && active.litCount === 0, `${theme} ${selector} retained a spotlight with ${preference}`);
+    assert(Math.abs(active.top - idle.top) < .5, `${theme} ${selector} lifted with ${preference}`);
+    assert(!hasSpotlight(idle, active), `${theme} ${selector} retained a hover image with ${preference}`);
+    await movePointer(neutralHeading);
+  }
 }
 
 // Measure the actual composited pixels underneath a short label. Hiding only
@@ -246,6 +369,11 @@ try {
       report.rendererPerformance = { canvasWidth, canvasPaintsDuringResizeAndIdle: 0, hiddenCanvasWidth: 1 };
     }
     await capture(`${theme[0]}-overview`, [".sidebar", ".topbar", ".overview-page .glass-card"]);
+    if (!baseline) {
+      await checkInteractiveHover(theme[0], primaryButton);
+      await checkInteractiveHover(theme[0], actionCard);
+      await checkPointerPreferences(theme[0]);
+    }
     await navigate({ view: "migrate" }, theme);
     await waitFor('document.querySelectorAll(".path-input input").length === 2');
     await fill(".path-input input", "C:\\Users\\You\\Documents\\设计资源与应用数据");
@@ -282,7 +410,11 @@ try {
     await escape();
     await waitFor('document.querySelector(".force-delete-dialog") === null');
     await navigate({ view: "settings" }, theme);
-    await click(".settings-module-nav button:nth-child(2)");
+    if (!baseline && theme[0] === "matrix") {
+      await waitFor(`document.querySelector(${JSON.stringify(settingsModule)}) !== null`);
+      await checkInteractiveHover(theme[0], settingsModule);
+    }
+    await click(settingsModule);
     await waitFor('document.querySelector(".language-picker-trigger") !== null');
     await click(".language-picker-trigger");
     await waitFor('document.querySelector(".language-picker-popover") !== null');

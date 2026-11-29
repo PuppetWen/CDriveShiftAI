@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { isMonoGallery } from "../lib/effects";
 
-const surfaces = ".glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog";
-const monoSurfaces = ".glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button";
+const interactiveSurfaces = ".glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button";
+const glassSurfaces = `${interactiveSurfaces}, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog`;
 
 /** One event-driven reflection for the surface under the pointer. No idle
  * animation, React renders, or individual listeners on large file lists. */
@@ -31,7 +31,7 @@ export function GlassReflection() {
       frame = 0;
       if (!pointer || reduced.matches || document.hidden) return clear();
       const target = pointer.target instanceof Element
-        ? pointer.target.closest<HTMLElement>(isMonoGallery(root.dataset.effect) ? monoSurfaces : surfaces)
+        ? pointer.target.closest<HTMLElement>(isMonoGallery(root.dataset.effect) ? interactiveSurfaces : glassSurfaces)
         : null;
       if (target?.matches(":disabled")) return clear();
       if (target !== active) {
@@ -46,8 +46,7 @@ export function GlassReflection() {
     };
 
     const move = (event: PointerEvent) => {
-      if (resizeTimer || reduced.matches || event.pointerType === "touch" || event.buttons ||
-          (isMonoGallery(root.dataset.effect) && !precisePointer.matches)) return clear();
+      if (resizeTimer || reduced.matches || !precisePointer.matches || event.pointerType === "touch" || event.buttons) return clear();
       pointer = { target: event.target, x: event.clientX, y: event.clientY };
       if (!frame) frame = requestAnimationFrame(paint);
     };
