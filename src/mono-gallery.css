@@ -13,13 +13,21 @@
   --mono-line: light-dark(rgb(24 24 27 / .09), rgb(250 250 250 / .09));
   --mono-line-strong: light-dark(rgb(24 24 27 / .20), rgb(250 250 250 / .20));
   --mono-track: light-dark(rgb(24 24 27 / .11), rgb(250 250 250 / .13));
-  --mono-accent: light-dark(#18181b, #fafafa);
-  --mono-on-accent: light-dark(#fafafa, #0b0b0c);
-  --mono-accent-soft: light-dark(rgb(24 24 27 / .07), rgb(250 250 250 / .09));
+  --mono-accent: light-dark(#5744c4, #a89af5);
+  --mono-accent-hover: light-dark(#4734b3, #b9adff);
+  --mono-on-accent: light-dark(#fafafa, #17122e);
+  --mono-accent-soft: light-dark(rgb(87 68 196 / .10), rgb(168 154 245 / .15));
+  --mono-blue: light-dark(#2955a6, #8cb7ff);
   --mono-danger: light-dark(#18181b, #fafafa);
   --mono-danger-soft: light-dark(rgb(24 24 27 / .10), rgb(250 250 250 / .12));
+  --mono-danger-button: light-dark(#8a4b1d, #e4a46b);
+  --mono-danger-button-hover: light-dark(#71390f, #f1bd8b);
   --mono-hover: light-dark(#f4f4f5, #1b1b1e);
-  --mono-hue: light-dark(#f2b33d, #ffd27a);
+  --mono-hue: light-dark(#8b5314, #f0b86c);
+  --mono-toggle-thumb: light-dark(#635f78, #a09aaf);
+  --mono-toggle-thumb-on: light-dark(#e2dcff, #2a2054);
+  --mono-pointer-light: light-dark(rgb(87 68 196 / .15), rgb(168 154 245 / .22));
+  --mono-button-light: light-dark(rgb(250 250 250 / .15), rgb(250 250 250 / .36));
   --mono-scrim: light-dark(rgb(0 0 0 / .5), rgb(0 0 0 / .72));
   --mono-shadow-light: 0 1px 2px rgb(0 0 0 / .10), 0 6px 18px rgb(0 0 0 / .07);
   --mono-shadow-dark: 0 1px 2px rgb(0 0 0 / .50), 0 8px 24px rgb(0 0 0 / .35);
@@ -44,11 +52,18 @@
   --mono-enter: cubic-bezier(.16, 1, .3, 1);
   --mono-spring: cubic-bezier(.3, 1.45, .5, 1);
   --mono-press: cubic-bezier(.2, .8, .2, 1);
-  --mono-release: cubic-bezier(.2, .9, .34, 1.16);
   --mono-dialog-time: 380ms;
   --mono-return-time: 420ms;
   --mono-press-time: 45ms;
-  --mono-hover-time: 200ms;
+  --mono-hover-time: 180ms;
+  --mono-button-height: 32px;
+  --mono-toggle-width: 44px;
+  --mono-toggle-height: 24px;
+  --mono-toggle-thumb-size: 18px;
+  --mono-toggle-inset: 2px;
+  --mono-hover-border: color-mix(in srgb, var(--mono-accent) 60%, var(--mono-line));
+  --mono-hover-surface: color-mix(in srgb, var(--mono-accent) 7%, var(--mono-card));
+  --mono-hover-shadow: var(--shadow), 0 6px 18px color-mix(in srgb, var(--mono-accent) 15%, transparent);
 
   --bg: var(--mono-page);
   --page: var(--mono-page);
@@ -64,9 +79,9 @@
   --dim: var(--mono-tertiary);
   --mint: var(--mono-accent);
   --mint-bright: var(--mono-accent);
-  --blue: var(--mono-accent);
-  --purple: var(--mono-secondary);
-  --amber: var(--mono-accent);
+  --blue: var(--mono-blue);
+  --purple: var(--mono-accent);
+  --amber: var(--mono-hue);
   --danger: var(--mono-danger);
   --good: var(--mono-accent);
   --shadow: var(--mono-shadow-light);
@@ -273,6 +288,13 @@
     background: var(--mono-stage);
     box-shadow: none;
   }
+  & :is(.action-icon, .metric-icon, .settings-icon) {
+    --mono-icon-accent: var(--mono-accent);
+    color: var(--mono-icon-accent);
+    background: color-mix(in srgb, var(--mono-icon-accent) 10%, var(--mono-stage));
+  }
+  & :is(.action-icon, .metric-icon, .settings-icon):is(.blue, .cyan) { --mono-icon-accent: var(--mono-blue); }
+  & :is(.action-icon, .metric-icon, .settings-icon):is(.amber, .orange) { --mono-icon-accent: var(--mono-hue); }
   & :is(.risk-beacon span, .principle-orbit .orbit) { display: none; }
   & .drive-ring { background: conic-gradient(var(--mono-accent) var(--used), var(--mono-track) 0); }
   & .drive-ring::before { background: var(--mono-card); }
@@ -295,18 +317,24 @@
 
   & button { -webkit-tap-highlight-color: transparent; }
   & :is(.primary-button, .secondary-button, .text-button, .danger-action, .privacy-pill, .path-input button, .force-delete-dialog > footer button, .path-properties-dialog > footer button, .force-delete-completion button) {
-    min-height: 36px;
+    min-height: var(--mono-button-height);
     border-radius: var(--mono-pill);
     font-size: var(--mono-small-size);
     line-height: 1.3;
   }
+  & :is(.primary-button, .secondary-button, .text-button) { gap: 6px; padding: 4px 11px; }
+  & :is(.primary-button, .secondary-button, .text-button) > svg { width: 15px; height: 15px; }
   & :is(.primary-button, .primary-button.danger, .danger-action, .history-delete-confirm .primary-button.danger, .path-properties-dialog > footer button.primary, .force-delete-dialog > footer button.danger, .rollback-confirm button:last-child) {
-    border: 1px solid var(--mono-accent);
+    border: 1px solid var(--mono-button-fill, var(--mono-accent));
     color: var(--mono-on-accent);
-    background: var(--mono-accent);
+    background: var(--mono-button-reflection, none) var(--mono-button-fill, var(--mono-accent));
     font-weight: 630;
     box-shadow: none;
     text-shadow: none;
+  }
+  & :is(.primary-button.danger, .danger-action, .history-delete-confirm .primary-button.danger, .force-delete-dialog > footer button.danger, .rollback-confirm button:last-child) {
+    --mono-button-fill: var(--mono-danger-button);
+    --mono-button-hover: var(--mono-danger-button-hover);
   }
   & :is(.secondary-button, .privacy-pill, .result-quick-action) { border: 1px solid var(--mono-line); color: var(--mono-text); background: transparent; box-shadow: none; }
   & .result-quick-action { flex-basis: 32px; width: 32px; height: 32px; border-radius: var(--mono-pill); }
@@ -437,25 +465,31 @@
   & .toast button:focus-visible { outline-color: var(--mono-on-accent); }
 
   & .toggle {
-    width: 84px;
-    height: 46px;
-    flex: 0 0 84px;
+    width: var(--mono-toggle-width);
+    height: var(--mono-toggle-height);
+    flex: 0 0 var(--mono-toggle-width);
     border: 1px solid var(--mono-tertiary);
     border-radius: var(--mono-pill);
     background: var(--mono-track);
-    transition: background-color var(--mono-return-time) var(--mono-spring);
+    transition: background-color var(--mono-hover-time) ease, border-color var(--mono-hover-time) ease;
   }
   & .toggle::after {
-    inset: 4px auto auto 4px;
-    width: 36px;
-    height: 36px;
+    inset-block: 0;
+    inset-inline: var(--mono-toggle-inset) auto;
+    width: var(--mono-toggle-thumb-size);
+    height: var(--mono-toggle-thumb-size);
+    margin-block: auto;
     border-radius: var(--mono-pill);
-    background: var(--mono-accent);
+    background: var(--mono-toggle-thumb);
     box-shadow: var(--shadow);
     transition: transform var(--mono-return-time) var(--mono-spring), background-color var(--mono-return-time) var(--mono-spring);
   }
-  & input:checked + .toggle { background: var(--mono-accent); }
-  & input:checked + .toggle::after { background: var(--mono-on-accent); transform: translateX(38px); }
+  & .toggle:dir(rtl) { --mono-toggle-direction: -1; }
+  & input:checked + .toggle { border-color: var(--mono-accent); background: var(--mono-accent); }
+  & input:checked + .toggle::after {
+    background: var(--mono-toggle-thumb-on);
+    transform: translateX(calc(20px * var(--mono-toggle-direction, 1)));
+  }
   & :is(.ui-scale-slider, .mouse-hold-slider, .magnifier-size-setting) input[type="range"] {
     border-radius: var(--mono-pill);
     box-shadow: none;
@@ -484,8 +518,8 @@
   & :is(.search-input-wrap, .search-keyword-chip) button:focus-visible { outline: 2px solid var(--mono-accent); outline-offset: -2px; }
   & :is(button:disabled, input:disabled, [aria-disabled="true"]) { opacity: .45; }
   & :is(button, .toggle) { user-select: none; }
-  & button:not(:disabled) {
-    transition: opacity var(--mono-hover-time) ease, transform var(--mono-return-time) var(--mono-release), border-color var(--mono-hover-time) ease, background-color var(--mono-hover-time) ease;
+  & :is(button:not(:disabled), .glass-card) {
+    transition: opacity var(--mono-hover-time) ease, transform 220ms var(--mono-enter), border-color var(--mono-hover-time) ease, background-color var(--mono-hover-time) ease, box-shadow var(--mono-hover-time) ease;
   }
   & :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card):active:not(:disabled) {
     opacity: .78;
@@ -539,15 +573,25 @@
 @media (hover: hover) and (pointer: fine) {
   :root[data-effect^="mono-gallery"] {
     & ::-webkit-scrollbar-thumb:hover { background: var(--mono-line-strong); }
-    & button:hover:not(:disabled) { opacity: .91; }
-    & .primary-button:hover:not(:disabled) { filter: none; transform: none; }
-    & :is(.secondary-button, .nav-item, .result-quick-action):hover:not(:disabled) { background: var(--mono-hover); box-shadow: none; }
-    & :is(.action-card, .drive-tile, .effect-card):hover:not(:disabled),
-    & :is(.action-card, .drive-tile, .effect-card):focus-visible {
-      border-color: var(--mono-line-strong);
-      background: var(--mono-card);
-      box-shadow: var(--shadow);
-      transform: none;
+    & :is(.primary-button, .path-properties-dialog > footer button.primary, .force-delete-dialog > footer button.danger, .rollback-confirm button:last-child):hover:not(:disabled) {
+      border-color: var(--mono-button-hover, var(--mono-accent-hover));
+      background-color: var(--mono-button-hover, var(--mono-accent-hover));
+      box-shadow: var(--mono-hover-shadow);
+      filter: none;
+    }
+    & :is(.secondary-button, .text-button, .nav-item, .privacy-pill, .result-quick-action, .effect-switcher button, .quick-search-effect-switcher button):hover:not(:disabled) {
+      border-color: var(--mono-hover-border);
+      background-color: var(--mono-accent-soft);
+    }
+    & :is(.glass-card, .effect-card, .settings-module-nav > button):hover:not(:disabled),
+    & :is(.action-card, .drive-tile, .effect-card, .settings-module-nav > button):focus-visible {
+      border-color: var(--mono-hover-border);
+      background-color: var(--mono-hover-surface);
+      box-shadow: var(--mono-hover-shadow);
+    }
+    & label:hover > input:not(:disabled) + .toggle {
+      border-color: var(--mono-accent);
+      box-shadow: 0 0 0 3px var(--mono-accent-soft);
     }
     & :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card):active:not(:disabled) {
       opacity: .78;
@@ -556,10 +600,28 @@
   }
 }
 
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-effect^="mono-gallery"] {
+    & :is(.primary-button, .secondary-button, .action-card, .drive-tile, .effect-card, .settings-module-nav > button):hover:not(:disabled, :active) {
+      transform: translateY(-2px);
+    }
+    & :is(.glass-card, .effect-card, .settings-module-nav > button, .secondary-button)[data-glass-lit="true"] {
+      background-image: radial-gradient(ellipse 220px 140px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-pointer-light), transparent 74%);
+    }
+    & .primary-button[data-glass-lit="true"] {
+      --mono-button-reflection: radial-gradient(ellipse 90px 58px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-button-light), transparent 78%);
+    }
+  }
+}
+
 @media (hover: none), (pointer: coarse) {
   :root[data-effect^="mono-gallery"] {
     --mono-body-size: calc(15px * var(--text-scale, 1));
     --mono-title-size: calc(clamp(28px, 4vw, 32px) * var(--text-scale, 1));
+    --mono-button-height: 48px;
+    --mono-toggle-width: 46px;
+    --mono-toggle-height: 26px;
+    --mono-toggle-thumb-size: 20px;
     & .topbar { flex-basis: 56px; padding-inline-end: var(--mono-space); }
     & :is(.primary-button, .secondary-button, .text-button, .nav-item, .privacy-pill, .effect-switcher button, .quick-search-effect-switcher button, .context-section > button, .bookmark-context-menu > button, .ownership-context-menu > button, .force-delete-dialog > footer button, .path-properties-dialog > footer button, .mono-gallery-scheme select) {
       min-height: 48px;
@@ -567,6 +629,7 @@
     & :is(.path-input, .quick-search-input, .language-picker-trigger, .provider-picker-trigger) { min-height: 48px; }
     & :is(.search-input-wrap, .quick-search-input, .path-input) input { font-size: max(16px, var(--mono-body-size)); }
     & :is(.activity-row, .setting-row) { min-height: 56px; }
+    & :is(.ai-master, .magnifier-master) { min-width: 48px; min-height: 48px; }
     & :is(.primary-button, .action-card, .drive-tile, .effect-card):hover:not(:active, :focus-visible) { transform: none; filter: none; }
     & :is(.action-card, .drive-tile, .effect-card):hover:not(:active, :focus-visible, .active) {
       border-color: var(--mono-line);
@@ -575,9 +638,6 @@
     }
     & :is(.drive-tile, .action-card, .effect-card) { min-height: 72px; }
     & .drive-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    & .toggle { width: 64px; height: 36px; flex-basis: 64px; }
-    & .toggle::after { width: 26px; height: 26px; }
-    & input:checked + .toggle::after { transform: translateX(28px); }
     & .toast { min-height: 48px; }
     & .toast-region { bottom: max(16px, env(safe-area-inset-bottom)); }
   }
@@ -676,6 +736,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root[data-effect^="mono-gallery"] :is(.primary-button, .secondary-button, .text-button, .nav-item, .action-card, .drive-tile, .effect-card):is(:hover, :active) {
+    transform: none;
+  }
   :root[data-effect^="mono-gallery"] *,
   :root[data-effect^="mono-gallery"] *::before,
   :root[data-effect^="mono-gallery"] *::after {
@@ -702,12 +765,21 @@
     --mono-line-strong: Highlight;
     --mono-track: ButtonFace;
     --mono-accent: Highlight;
+    --mono-accent-hover: Highlight;
     --mono-on-accent: HighlightText;
     --mono-accent-soft: Canvas;
+    --mono-blue: CanvasText;
     --mono-danger: CanvasText;
     --mono-danger-soft: Canvas;
+    --mono-danger-button: Highlight;
+    --mono-danger-button-hover: Highlight;
     --mono-hue: Highlight;
     --mono-hover: Canvas;
+    --mono-toggle-thumb: ButtonText;
+    --mono-toggle-thumb-on: HighlightText;
+    --mono-hover-border: Highlight;
+    --mono-hover-surface: Canvas;
+    --mono-hover-shadow: none;
     --shadow: none;
 
     & :is(.toggle, .spinner, .drive-ring, .capacity-bar, .drive-tile-main > i, .update-progress-track) {

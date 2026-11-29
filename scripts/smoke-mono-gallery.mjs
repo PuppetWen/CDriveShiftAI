@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 const workspace = path.resolve(import.meta.dirname, "..");
 const index = path.join(workspace, "dist/index.html");
-const output = path.join(workspace, "artifacts/mono-gallery");
+const output = path.join(workspace, "artifacts/mono-gallery-refinement");
 const tempRoot = path.join(workspace, ".test-tmp");
 const browserPath = [
   process.env.CHROME_PATH,
@@ -168,6 +168,104 @@ function assertFits(layout) {
   assert(!layout.headingClipped, `Heading overflow: ${JSON.stringify(layout)}`);
 }
 
+const primaryButton = ".page-heading .primary-button";
+const actionCard = ".overview-page .action-card";
+
+function readInteraction(selector) {
+  return evaluate((value) => {
+    const item = document.querySelector(value);
+    const style = getComputedStyle(item);
+    return {
+      background: style.backgroundColor, border: style.borderColor, image: style.backgroundImage,
+      shadow: style.boxShadow, transform: style.transform, lit: item.dataset.glassLit === "true",
+      hovered: item.matches(":hover"),
+      pointerX: item.style.getPropertyValue("--glass-pointer-x"),
+      pointerY: item.style.getPropertyValue("--glass-pointer-y"),
+      height: item.getBoundingClientRect().height
+    };
+  }, selector);
+}
+
+function pointerPosition(selector, horizontal = .5) {
+  return evaluate((value, fraction) => {
+    const { left, top, width, height } = document.querySelector(value).getBoundingClientRect();
+    return { x: left + width * fraction, y: top + height / 2 };
+  }, selector, horizontal);
+}
+
+async function movePointer(selector, horizontal) {
+  const point = selector ? await pointerPosition(selector, horizontal) : { x: 1, y: 1 };
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+}
+
+async function checkHover(selector, captureName) {
+  await until(() => evaluate(() => !document.documentElement.classList.contains("layout-resizing")), "stable layout before hover");
+  const before = await readInteraction(selector);
+  await movePointer(selector);
+  let hover;
+  try {
+    hover = await until(async () => {
+      const current = await readInteraction(selector);
+      return current.lit && current.image.startsWith("radial-gradient(") && current.transform !== before.transform &&
+        current.background !== before.background && current.border !== before.border && current.shadow !== before.shadow && current;
+    }, `${selector} hover style and tracked reflection`);
+  } catch (error) {
+    report.hoverFailure = {
+      selector, before, latest: await readInteraction(selector), point: await pointerPosition(selector),
+      precise: await evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)
+    };
+    throw error;
+  }
+  await movePointer(selector, .7);
+  await until(async () => (await readInteraction(selector)).pointerX !== hover.pointerX, `${selector} spotlight to follow pointer`);
+  assert.equal(await evaluate(() => document.querySelectorAll('[data-glass-lit="true"]').length), 1);
+  if (captureName) {
+    await delay(240);
+    await screenshot(captureName);
+  }
+  await movePointer();
+  await until(async () => !(await readInteraction(selector)).lit, `${selector} spotlight to clear`);
+  return { before, hover };
+}
+
+async function checkSwitches(coarse) {
+  await navigate("mono-gallery-dark", "settings");
+  const selectModule = (index) => evaluate((position) => {
+    document.querySelectorAll(".settings-module-nav > button")[position].click();
+  }, index);
+  const row = '.setting-row:has(input[role="switch"]:not(:disabled))';
+  const readSwitch = (selector) => evaluate((value) => {
+    const label = document.querySelector(value);
+    const track = label.querySelector(".toggle").getBoundingClientRect();
+    const { width, height } = label.getBoundingClientRect();
+    return { width, height, track: { width: track.width, height: track.height } };
+  }, selector);
+  await selectModule(2);
+  await waitForSelector(row);
+  const setting = await readSwitch(row);
+  assert.deepEqual(setting.track, coarse ? { width: 46, height: 26 } : { width: 44, height: 24 });
+  if (coarse) {
+    assert(setting.height >= 56, `Settings touch row is smaller than 56 CSS px: ${setting.height}`);
+  } else {
+    await evaluate((selector) => {
+      const viewport = document.querySelector(".view-scroll");
+      const distance = document.querySelector(selector).getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      viewport.scrollTop += distance - viewport.clientHeight * .42;
+    }, row);
+    await screenshot("mono-gallery-compact-switches");
+  }
+  await waitForSelector(".magnifier-master");
+  const magnifier = await readSwitch(".magnifier-master");
+  await selectModule(3);
+  await waitForSelector(".ai-master");
+  const ai = await readSwitch(".ai-master");
+  for (const [name, control] of Object.entries({ magnifier, ai })) {
+    assert.deepEqual(control.track, setting.track);
+    if (coarse) assert(control.width >= 48 && control.height >= 48, `${name} touch target is smaller than 48×48 CSS px`);
+  }
+  return { setting, magnifier, ai };
+}
+
 try {
   const port = await until(async () => {
     try {
@@ -216,7 +314,7 @@ try {
     assert.deepEqual(colors.stage, stage);
     assert.deepEqual(colors.raised, raised);
     assert.deepEqual(colors.cardBackground, card);
-    assert.deepEqual(colors.buttonBackground, variant === "dark" ? [250, 250, 250] : [24, 24, 27]);
+    assert.deepEqual(colors.buttonBackground, variant === "dark" ? [168, 154, 245] : [87, 68, 196]);
     assert.equal(colors.cardBackdrop, "none");
     assert.equal(colors.cardImage, "none");
     assert.equal(colors.buttonImage, "none");
@@ -225,8 +323,15 @@ try {
     }
     assert(colors.navigationIcon >= 3, `${variant} navigation icon contrast is below 3:1`);
     assertFits(layout);
+    assert.equal(await evaluate((selector) => getComputedStyle(document.querySelector(selector)).minHeight, primaryButton), "32px");
     await screenshot(`mono-gallery-${variant}`);
+    report.cases[variant].hover = {
+      button: await checkHover(primaryButton),
+      card: await checkHover(actionCard, variant === "dark" ? "mono-gallery-module-hover" : undefined)
+    };
   }
+
+  report.cases.desktopSwitches = await checkSwitches(false);
 
   await preferences([{ name: "prefers-color-scheme", value: "light" }]);
   await navigate("mono-gallery");
@@ -246,7 +351,13 @@ try {
   await emulate(1440, 1000);
   await preferences([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await navigate("mono-gallery-dark");
-  const keyboardTarget = ".page-heading .primary-button";
+  for (const selector of [primaryButton, actionCard]) {
+    await movePointer(selector);
+    const reduced = await readInteraction(selector);
+    assert(!reduced.lit && reduced.image === "none" && reduced.transform === "none",
+      `Reduced motion retained hover lift or spotlight: ${JSON.stringify(reduced)}`);
+  }
+  await movePointer();
   const focusPath = [];
   for (let attempt = 0; attempt < 40; attempt++) {
     await key("Tab", 9);
@@ -258,7 +369,7 @@ try {
         target: item.matches(selector), visible: item.matches(":focus-visible"),
         outline: style.outlineStyle, width: style.outlineWidth
       };
-    }, keyboardTarget);
+    }, primaryButton);
     focusPath.push(focus.label);
     if (focus.target) {
       assert(focus.visible && focus.outline === "solid" && Number.parseFloat(focus.width) >= 2,
@@ -266,7 +377,7 @@ try {
       break;
     }
   }
-  assert(await evaluate((selector) => document.activeElement.matches(selector), keyboardTarget), "Tab could not reach the search button");
+  assert(await evaluate((selector) => document.activeElement.matches(selector), primaryButton), "Tab could not reach the search button");
   await key("Enter", 13);
   await waitForSelector(".search-input-wrap input");
   const motion = await evaluate(() => {
@@ -335,6 +446,19 @@ try {
   await emulate(390, 844, 2, true);
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await preferences([{ name: "prefers-color-scheme", value: "dark" }]);
+  await navigate("mono-gallery");
+  assert(await evaluate(() => matchMedia("(pointer: coarse)").matches));
+  const idleTouchButton = await readInteraction(primaryButton);
+  assert(idleTouchButton.height >= 48, `Primary touch button is smaller than 48 CSS px: ${idleTouchButton.height}`);
+  const touchPoint = await pointerPosition(primaryButton);
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touchPoint] });
+  await send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await until(async () => {
+    const current = await readInteraction(primaryButton);
+    return !current.lit && current.background === idleTouchButton.background &&
+      current.image === idleTouchButton.image && current.transform === idleTouchButton.transform;
+  }, "Touch cancellation to clear press effects without persistent hover");
+  report.cases.touchSwitches = await checkSwitches(true);
   await navigate("mono-gallery");
   for (const scale of [0.85, 1, 1.3]) {
     await evaluate((value) => document.documentElement.style.setProperty("--text-scale", String(value)), scale);

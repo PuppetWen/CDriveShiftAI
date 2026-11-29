@@ -135,7 +135,7 @@
   box-shadow: var(--glass-inset);
 }
 
-:root[data-effect] :is(.nav-item:hover, .secondary-button:hover:not(:disabled), .effect-card:hover, .action-card:hover, .drive-tile:hover) {
+:root[data-effect]:where(:not([data-effect^="mono-gallery"])) :is(.nav-item:hover, .secondary-button:hover:not(:disabled), .effect-card:hover, .action-card:hover, .drive-tile:hover) {
   border-color: var(--border-strong);
   background: var(--glass-sheen), color-mix(in srgb, var(--mint) 9%, var(--glass-control));
   box-shadow: var(--glass-inset), var(--glass-shadow);
@@ -344,7 +344,7 @@
 :root[data-effect] ::selection { color: var(--text); background: color-mix(in srgb, var(--mint) 28%, var(--surface-solid)); }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root[data-effect] :is(.glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog)[data-glass-lit="true"] {
+  :root[data-effect]:where(:not([data-effect^="mono-gallery"])) :is(.glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog)[data-glass-lit="true"] {
     background-image:
       radial-gradient(ellipse 260px 160px at var(--glass-pointer-x) var(--glass-pointer-y), color-mix(in srgb, var(--glass-highlight) 35%, transparent), transparent 72%),
       var(--glass-sheen);

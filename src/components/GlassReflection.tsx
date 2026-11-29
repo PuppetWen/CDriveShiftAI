@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { isMonoGallery } from "../lib/effects";
 
 const surfaces = ".glass-card, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog";
+const monoSurfaces = ".glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button";
 
 /** One event-driven reflection for the surface under the pointer. No idle
  * animation, React renders, or individual listeners on large file lists. */
 export function GlassReflection() {
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more)");
+    const precisePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     const root = document.documentElement;
     let active: HTMLElement | null = null;
     let frame = 0;
@@ -27,10 +29,11 @@ export function GlassReflection() {
 
     const paint = () => {
       frame = 0;
-      if (!pointer || isMonoGallery(root.dataset.effect) || reduced.matches || document.hidden) return clear();
+      if (!pointer || reduced.matches || document.hidden) return clear();
       const target = pointer.target instanceof Element
-        ? pointer.target.closest<HTMLElement>(surfaces)
+        ? pointer.target.closest<HTMLElement>(isMonoGallery(root.dataset.effect) ? monoSurfaces : surfaces)
         : null;
+      if (target?.matches(":disabled")) return clear();
       if (target !== active) {
         clear();
         active = target;
@@ -43,7 +46,8 @@ export function GlassReflection() {
     };
 
     const move = (event: PointerEvent) => {
-      if (resizeTimer || isMonoGallery(root.dataset.effect) || reduced.matches || event.pointerType === "touch" || event.buttons) return clear();
+      if (resizeTimer || reduced.matches || event.pointerType === "touch" || event.buttons ||
+          (isMonoGallery(root.dataset.effect) && !precisePointer.matches)) return clear();
       pointer = { target: event.target, x: event.clientX, y: event.clientY };
       if (!frame) frame = requestAnimationFrame(paint);
     };
@@ -78,6 +82,7 @@ export function GlassReflection() {
     window.addEventListener("blur", clear);
     window.addEventListener("resize", resize, { passive: true });
     reduced.addEventListener("change", clear);
+    precisePointer.addEventListener("change", clear);
     visibility();
     return () => {
       clear();
@@ -91,6 +96,7 @@ export function GlassReflection() {
       window.removeEventListener("blur", clear);
       window.removeEventListener("resize", resize);
       reduced.removeEventListener("change", clear);
+      precisePointer.removeEventListener("change", clear);
     };
   }, []);
 

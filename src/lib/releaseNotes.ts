@@ -7,28 +7,28 @@ export interface BundledReleaseNote {
 }
 
 export const bundledReleaseNotes: BundledReleaseNote = {
-  "version": "0.2.8",
-  "summary": "新增 Mono Gallery（单色图鉴）主题，替换晶境主题。",
+  "version": "0.2.9",
+  "summary": "调整单色图鉴的控件尺寸、强调色和悬停反馈。",
   "sections": [
     {
       "title": "Mono Gallery（单色图鉴）",
       "items": [
-        "浅色、深色和跟随系统选项适用于主界面和独立窗口。",
-        "使用单色分层、胶囊控件和可见的键盘焦点，支持系统的减少动效偏好。"
+        "缩小桌面按钮和开关，使用紫色强调主操作，蓝色标示部分图标，琥珀色标示危险操作。",
+        "鼠标悬停时强化卡片边线和控件反馈，部分表面会随指针轻微提亮。触控和减少动效模式下停用指针反光。"
       ]
     }
   ]
 };
 
 export const bundledReleaseNotesEnglish: BundledReleaseNote = {
-  "version": "0.2.8",
-  "summary": "Mono Gallery replaces the Crystal theme.",
+  "version": "0.2.9",
+  "summary": "Refine Mono Gallery control sizes, accent colors, and hover feedback.",
   "sections": [
     {
       "title": "Mono Gallery",
       "items": [
-        "Choose light, dark, or system appearance for the main interface and standalone windows.",
-        "Monochrome surfaces and pill-shaped controls include visible keyboard focus and respect the system's reduced-motion preference."
+        "Use smaller desktop buttons and switches, violet for primary actions, blue on selected icons, and amber for destructive actions.",
+        "Strengthen hover feedback and let selected surfaces brighten subtly under the pointer. Pointer highlights are disabled for touch and reduced motion."
       ]
     }
   ]
