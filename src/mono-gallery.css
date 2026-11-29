@@ -575,6 +575,11 @@
       border-color: var(--mono-hover-border);
       background-color: var(--mono-accent-soft);
     }
+    & [data-compact-controls] button:hover:not(:disabled) {
+      border-color: var(--mono-hover-border);
+      background-color: var(--mono-accent-soft);
+      box-shadow: var(--mono-hover-shadow);
+    }
     & :is(.glass-card, .effect-card, .settings-module-nav > button):hover:not(:disabled),
     & :is(.action-card, .drive-tile, .effect-card, .settings-module-nav > button):focus-visible {
       border-color: var(--mono-hover-border);
@@ -592,6 +597,9 @@
   :root[data-effect^="mono-gallery"] {
     & :is(.glass-card, .effect-card, .settings-module-nav > button, .secondary-button)[data-glass-lit="true"] {
       background-image: radial-gradient(ellipse 220px 140px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-pointer-light), transparent 74%);
+    }
+    & [data-compact-controls] button:hover[data-glass-lit="true"] {
+      background-image: radial-gradient(ellipse 80px 46px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-pointer-light), transparent 78%);
     }
     & .primary-button[data-glass-lit="true"] {
       --mono-button-reflection: radial-gradient(ellipse 90px 58px at var(--glass-pointer-x) var(--glass-pointer-y), var(--mono-button-light), transparent 78%);

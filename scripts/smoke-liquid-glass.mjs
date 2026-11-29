@@ -1,6 +1,6 @@
 // Uses installed Chrome and Node's CDP/WebSocket support; no test dependencies.
 // Run after npm run build:web:
-//   node scripts/smoke-liquid-glass.mjs [preview-url] [output-directory] [--baseline]
+//   node scripts/smoke-liquid-glass.mjs [preview-url] [output-directory] [--baseline] [--search-filters]
 // All normal pages use the application's browser preview API. Utility windows
 // receive read-only fixtures; no Electron IPC or real filesystem operation runs.
 import assert from "node:assert/strict";
@@ -12,8 +12,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const workspace = path.resolve(import.meta.dirname, "..");
-const args = process.argv.slice(2).filter((value) => value !== "--baseline");
+const args = process.argv.slice(2).filter((value) => !["--baseline", "--search-filters"].includes(value));
 const baseline = process.argv.includes("--baseline");
+const searchFiltersOnly = process.argv.includes("--search-filters");
 const previewUrl = args[0] || pathToFileURL(path.join(workspace, "dist/index.html")).href;
 const output = path.resolve(args[1] || path.join(workspace, "artifacts/liquid-glass"));
 const chromePath = [process.env.CHROME_PATH,
@@ -22,6 +23,7 @@ const chromePath = [process.env.CHROME_PATH,
 ].find((candidate) => candidate && existsSync(candidate));
 assert(chromePath, "Install a browser or set CHROME_PATH to an existing local browser");
 const themes = [["aurora", "方块"], ["matrix", "科技"], ["ember", "熔橙"], ["ivory", "暖瓷"]];
+const legacyThemes = searchFiltersOnly ? [] : themes;
 const themeAccents = { aurora: "#efc464", matrix: "#55edfa", ember: "#ff7a2f", ivory: "#ac402c" };
 const primaryButton = ".page-heading .primary-button";
 const actionCard = ".overview-page .action-card";
@@ -51,7 +53,7 @@ const chrome = spawn(chromePath, ["--headless=new", `--remote-debugging-port=${p
 let socket;
 let sequence = 0;
 const pending = new Map();
-const report = { previewUrl, baseline, scenes: [], contrast: [], reflections: [], hover: [], pointerPreferences: [], accessibility: [], runtimeErrors: [] };
+const report = { previewUrl, baseline, scenes: [], contrast: [], reflections: [], hover: [], pointerPreferences: [], searchFilters: [], accessibility: [], runtimeErrors: [] };
 
 function send(method, params = {}) {
   return new Promise((resolve, reject) => {
@@ -165,6 +167,7 @@ async function movePointer(selector, horizontal) {
 function hoverState(selector) {
   return evaluate(`(() => {
     const item = document.querySelector(${JSON.stringify(selector)});
+    if (!item) throw new Error(${JSON.stringify(`Missing hover target: ${selector}`)});
     const style = getComputedStyle(item);
     const rect = item.getBoundingClientRect();
     const lit = item.dataset.glassLit === "true";
@@ -173,15 +176,27 @@ function hoverState(selector) {
       lit, x: item.style.getPropertyValue("--glass-pointer-x"), y: item.style.getPropertyValue("--glass-pointer-y"),
       litCount: document.querySelectorAll('[data-glass-lit="true"]').length,
       top: rect.top, width: rect.width, opacity: style.opacity,
-      border: style.borderColor, background: style.backgroundColor, shadow: style.boxShadow,
+      border: style.borderColor, background: style.backgroundColor, color: style.color, shadow: style.boxShadow,
       images: [style.backgroundImage, getComputedStyle(item, "::before").backgroundImage, getComputedStyle(item, "::after").backgroundImage],
-      hovered: item.matches(":hover"), duration: style.transitionDuration
+      hovered: item.matches(":hover"), duration: style.transitionDuration,
+      selected: item.classList.contains("active"), pressed: item.getAttribute("aria-pressed")
     };
   })()`);
 }
 
 function hasSpotlight(idle, active) {
   return active.images.some((image, index) => image.includes("radial-gradient(") && image !== idle.images[index]);
+}
+
+async function holdAndCancel(selector, exitSelector) {
+  const point = await pointerPoint(selector);
+  const outside = await pointerPoint(exitSelector);
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 });
+  await delay(100);
+  const held = await hoverState(selector);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...outside, buttons: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...outside, button: "left", clickCount: 1 });
+  return held;
 }
 
 async function checkInteractiveHover(theme, selector) {
@@ -206,13 +221,7 @@ async function checkInteractiveHover(theme, selector) {
   assert(Number.parseFloat(scene.moved.x) > Number.parseFloat(active.x), `${theme} ${selector} spotlight did not track horizontal pointer movement`);
   assert.notDeepEqual(scene.moved.images, active.images, `${theme} ${selector} spotlight image did not move`);
   if (selector === primaryButton) {
-    const point = await pointerPoint(selector);
-    const outside = await pointerPoint(neutralHeading);
-    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 });
-    await delay(100);
-    scene.pressed = await hoverState(selector);
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...outside, buttons: 1 });
-    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...outside, button: "left", clickCount: 1 });
+    scene.pressed = await holdAndCancel(selector, neutralHeading);
     assert(Math.abs(scene.pressed.width / idle.width - .98) < .005, `${theme} primary button did not press to .98 scale`);
     assert.equal(scene.pressed.opacity, "0.78", `${theme} primary button did not dim while pressed`);
   }
@@ -261,6 +270,91 @@ async function checkNoPointerLift(theme, preference) {
     assert(!hasSpotlight(idle, active), `${theme} ${selector} retained a hover image with ${preference}`);
     await movePointer(neutralHeading);
   }
+}
+
+async function checkSearchFilters(theme) {
+  const group = ".search-filter-location";
+  const leave = `${group} .search-filter-group-title`;
+  const all = `${group} .drive-scope-pills > button:first-child`;
+  const selectedDrive = `${group} .drive-scope-pills > button:nth-child(2)`;
+  const otherDrive = `${group} .drive-scope-pills > button:nth-child(3)`;
+  await navigate({ view: "search" }, theme);
+  await waitFor(`Boolean(document.querySelector(${JSON.stringify(otherDrive)}))`);
+  const drives = await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(`${group} .drive-scope-pills > button`)}), button => button.textContent.trim())`);
+  assert(drives.includes("C:") && drives.includes("D:") && drives.includes("E:"), `Missing browser fixture drives in ${theme[0]}`);
+  assert.equal((await hoverState(all)).pressed, "true", `${theme[0]} did not select the whole computer by default`);
+  const result = { theme: theme[0], drives, interactions: [] };
+  report.searchFilters.push(result);
+
+  await movePointer(leave);
+  const unselected = await hoverState(selectedDrive);
+  await click(selectedDrive);
+  await movePointer(leave);
+  await delay(270);
+  const selected = await hoverState(selectedDrive);
+  assert(selected.selected && selected.pressed === "true" && !selected.lit, `${theme[0]} did not preserve drive selection after pointer exit`);
+  assert.equal((await hoverState(all)).pressed, "false", `${theme[0]} still selected the whole computer after selecting a drive`);
+  assert(["border", "background", "color"].some((property) => selected[property] !== unselected[property]), `${theme[0]} selected drive has no visible distinction`);
+  result.selectedDrive = selected;
+
+  for (const selector of [otherDrive, `${group} .scope-button`, ".quick-category-row > button:nth-child(2)",
+    ".match-mode-segments > .themed-tooltip-anchor:nth-child(2) > button", ".sort-control > button", ".advanced-filter-button"]) {
+    const idle = await hoverState(selector);
+    await movePointer(selector);
+    await delay(270);
+    const hover = await hoverState(selector);
+    const interaction = { selector, idle, hover };
+    result.interactions.push(interaction);
+    assert(hover.hovered && hover.lit && hover.litCount === 1 && hasSpotlight(idle, hover), `${theme[0]} ${selector} did not show tracked hover feedback`);
+    assert(Math.abs(hover.top - idle.top + 2) < .5, `${theme[0]} ${selector} did not lift by 2 CSS px`);
+    assert(hover.shadow !== idle.shadow && hover.background !== idle.background, `${theme[0]} ${selector} did not change its hover treatment`);
+    assert.equal(hover.selected, idle.selected, `${theme[0]} ${selector} hover changed the selection`);
+    if (selector === otherDrive) {
+      await movePointer(selector, .74);
+      await delay(80);
+      interaction.moved = await hoverState(selector);
+      assert(Number.parseFloat(interaction.moved.x) > Number.parseFloat(hover.x), `${theme[0]} drive spotlight did not follow the pointer`);
+      assert.notDeepEqual(interaction.moved.images, hover.images);
+      await capture(`${theme[0]}-search-filter-hover`, [selectedDrive, otherDrive, `${group} .scope-button`]);
+      interaction.held = await holdAndCancel(otherDrive, leave);
+      assert(Math.abs(interaction.held.width / idle.width - .98) < .006 && interaction.held.opacity === "0.78", `${theme[0]} drive button lost its press feedback`);
+      assert.equal(interaction.held.pressed, "false", `${theme[0]} pointer press alone changed drive selection`);
+    }
+    await movePointer(leave);
+    await delay(270);
+    interaction.leave = await hoverState(selector);
+    assert(!interaction.leave.lit && !hasSpotlight(idle, interaction.leave) && Math.abs(interaction.leave.top - idle.top) < .5,
+      `${theme[0]} ${selector} hover remained after pointer leave`);
+  }
+
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const reducedIdle = await hoverState(otherDrive);
+  await movePointer(otherDrive);
+  await delay(80);
+  result.reduced = await hoverState(otherDrive);
+  assert(!result.reduced.lit && !hasSpotlight(reducedIdle, result.reduced) && Math.abs(result.reduced.top - reducedIdle.top) < .5,
+    `${theme[0]} reduced motion retained drive lift or spotlight`);
+  await movePointer(leave);
+  await send("Emulation.setEmulatedMedia", { features: [] });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  try {
+    assert(await evaluate('matchMedia("(pointer: coarse)").matches'), "Coarse pointer emulation did not activate");
+    const coarseIdle = await hoverState(otherDrive);
+    const point = await pointerPoint(otherDrive);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await delay(270);
+    result.coarse = await hoverState(otherDrive);
+    assert(!result.coarse.lit && !hasSpotlight(coarseIdle, result.coarse) && Math.abs(result.coarse.top - coarseIdle.top) < .5,
+      `${theme[0]} touch cancellation retained drive lift or spotlight`);
+    assert.equal(result.coarse.pressed, "false");
+  } finally {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
+  await click(otherDrive);
+  await movePointer(leave);
+  assert.equal((await hoverState(otherDrive)).pressed, "true", `${theme[0]} did not select the clicked drive`);
+  assert.equal((await hoverState(selectedDrive)).pressed, "true", `${theme[0]} selecting a second drive dropped the first drive`);
 }
 
 // Measure the actual composited pixels underneath a short label. Hiding only
@@ -346,7 +440,11 @@ try {
   ` });
   await send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
 
-  for (const theme of themes) {
+  if (!baseline) {
+    for (const theme of [...themes, ["mono-gallery", "单色图鉴"]]) await checkSearchFilters(theme);
+  }
+
+  for (const theme of legacyThemes) {
     await navigate({ view: "overview" }, theme);
     await waitFor('document.querySelector(".overview-page .glass-card") !== null');
     if (!baseline && theme[0] === "aurora") {
@@ -426,7 +524,7 @@ try {
   }
 
   // Utility-only preload fixtures exercise the actual renderer and CSS cascade.
-  for (const [effect] of themes) {
+  for (const [effect] of legacyThemes) {
     const preload = await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
       let delivered = false;
       const noop = () => () => undefined;
@@ -453,7 +551,7 @@ try {
     await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: preload.identifier });
   }
 
-  for (const feature of ["prefers-reduced-motion", "forced-colors", "prefers-contrast", "prefers-reduced-transparency"]) {
+  for (const feature of searchFiltersOnly ? [] : ["prefers-reduced-motion", "forced-colors", "prefers-contrast", "prefers-reduced-transparency"]) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: feature, value: feature === "forced-colors" ? "active" : feature === "prefers-contrast" ? "more" : "reduce" }] });
     await navigate({ view: "migrate" }, themes[1]);
     await fill(".path-input input", "C:\\Users\\You\\Documents\\清晰可读");

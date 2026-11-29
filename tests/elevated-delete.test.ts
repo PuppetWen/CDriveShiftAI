@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmod, link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -38,10 +39,10 @@ async function requestFor(name = `target-${++count}`): Promise<ElevatedDeleteReq
 function unpack(args: string[]) {
   expect(args.slice(0, 4)).toEqual(["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand"]);
   const launcher = Buffer.from(args[4], "base64").toString("utf16le");
-  const compressed = /FromBase64String\('([A-Za-z0-9+/=]+)'\)/.exec(launcher)![1];
+  const compressed = /\$archive='([A-Za-z0-9+/=]+)'/.exec(launcher)![1];
   const child = gunzipSync(Buffer.from(compressed, "base64")).toString("utf8");
-  const data = /Expand-Text '([A-Za-z0-9+/=]+)'/.exec(child)![1];
-  return { launcher, child, payload: JSON.parse(gunzipSync(Buffer.from(data, "base64")).toString("utf8")) };
+  const data = /ConvertFrom-Json -InputObject @'\r?\n([^\r\n]+)\r?\n'@/.exec(child)![1];
+  return { launcher, child, payload: JSON.parse(data) };
 }
 
 describe.skipIf(process.platform !== "win32")("administrator PowerShell deletion", () => {
@@ -53,14 +54,34 @@ describe.skipIf(process.platform !== "win32")("administrator PowerShell deletion
       expect(payload.path).toBe(request.path);
       expect(payload.expectedIdentity).toBe(request.expectedIdentity);
       expect(launcher).not.toContain(request.path);
-      expect(child).not.toContain(request.path);
+      expect(child).toContain(JSON.stringify(request.path));
       expect(launcher).toContain("-Verb RunAs -WindowStyle Hidden -Wait -PassThru");
       expect(launcher).not.toContain("-or $true");
       expect(args[4].length).toBeLessThan(30_000);
-      expect(Buffer.byteLength(child, "utf16le") * 4 / 3).toBeLessThan(30_000);
+      expect(launcher).toContain("GetBytes($elevatedScript)");
       await rm(request.path, { recursive: true });
     });
     await deleteWithElevation(request, { run });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("keeps multiple confirmed process identities in the compressed elevation handoff", async () => {
+    const request = await requestFor();
+    const processes = Array.from({ length: 32 }, (_, index) => ({
+      pid: 4100 + index,
+      name: "editor.exe",
+      creationTime: String(134123456780123450n + BigInt(index)),
+      executablePath: `E:\\Applications\\${createHash("sha256").update(String(index)).digest("hex")}\\editor.exe`
+    }));
+    const run = vi.fn(async (_executable: string, args: string[]) => {
+      const { child, launcher, payload } = unpack(args);
+      expect(payload.processes).toEqual(processes);
+      expect(Buffer.from(child, "utf16le").toString("base64").length).toBeGreaterThan(30_000);
+      expect(args[4].length).toBeLessThan(32_000);
+      expect(launcher).toContain("GetBytes($elevatedScript)");
+      await rm(request.path, { recursive: true });
+    });
+    await deleteWithElevation({ ...request, processes }, { run });
     expect(run).toHaveBeenCalledOnce();
   });
 

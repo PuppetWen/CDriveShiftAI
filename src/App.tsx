@@ -513,7 +513,7 @@ export default function App() {
               {settings?.ai.enabled ? <Bot size={14} /> : <CloudOff size={14} />}
               {settings?.ai.enabled ? t("top.aiEnabled") : t("top.aiLocal")}
             </button>
-            <div className="effect-switcher" title={t("top.switchTheme")}>
+            <div className="effect-switcher" data-compact-controls title={t("top.switchTheme")}>
               <Palette size={14} />
               {effectDefinitions.map(({ id: mode }) => (
                 <button

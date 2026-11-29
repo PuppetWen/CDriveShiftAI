@@ -3,6 +3,7 @@ import { lstat, opendir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
+import { processTerminationSafetyMembers } from "./force-delete-process-safety";
 
 const execFileAsync = promisify(execFile);
 
@@ -133,7 +134,7 @@ public static class CShiftFileLocks {
   [DllImport("kernel32.dll")]
   static extern bool GetProcessTimes(IntPtr process, out long created, out long exited, out long kernel, out long user);
   [DllImport("kernel32.dll")] static extern bool ProcessIdToSessionId(int pid, out uint session);
-  [DllImport("kernel32.dll")] static extern bool IsProcessCritical(IntPtr process, out bool critical);
+  ${processTerminationSafetyMembers}
   static LockProcess Describe(int pid, string start, string app, string lockedPath, bool protect) {
     var item = new LockProcess { pid = pid, creationTime = start, appName = app, lockedPath = lockedPath, isProtected = protect };
     IntPtr process = OpenProcess(0x1000, false, pid); // QUERY_LIMITED_INFORMATION also works across integrity levels.
@@ -153,8 +154,8 @@ public static class CShiftFileLocks {
           else if (!String.IsNullOrWhiteSpace(version.FileDescription)) item.appName = version.FileDescription;
         } catch { }
       }
-      uint session; bool critical;
-      item.critical = !IsProcessCritical(process, out critical) || critical;
+      uint session;
+      item.critical = !CanTerminate(process);
       item.isProtected |= pid <= 4 || !ProcessIdToSessionId(pid, out session) || session == 0 || item.critical;
       return item;
     } finally { CloseHandle(process); }
@@ -265,25 +266,24 @@ public static class CShiftFileLocks {
   static string LongPath(string name) {
     return name.StartsWith(@"\\") ? @"\\?\UNC\" + name.Substring(2) : @"\\?\" + name;
   }
-  static bool SameDirectory(SafeFileHandle file, string expected) {
+  static bool SameOpenPath(SafeFileHandle file, string expected) {
     var name = new StringBuilder(32768);
     uint length = GetFinalPathNameByHandle(file, name, (uint)name.Capacity, 0);
     if (length == 0 || length >= name.Capacity) return false;
     return String.Equals(name.ToString().TrimEnd('\\'), LongPath(expected).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
   }
-  public static DirectoryScan QueryDirectories(string[] directories) {
+  public static DirectoryScan QueryOpenedPaths(string[] paths, bool directoryOnly) {
     var result = new DirectoryScan();
     var matches = new Dictionary<int, LockProcess>();
     var timer = Stopwatch.StartNew();
     int queryPid;
     using (var queryProcess = Process.GetCurrentProcess()) queryPid = queryProcess.Id;
-    foreach (string directory in directories) {
+    foreach (string candidate in paths) {
       if (timer.ElapsedMilliseconds > 8000) { result.incomplete = true; break; }
       try {
-        // Query the selected directory itself, including empty directories and
-        // current-directory handles that Restart Manager does not enumerate.
-        // Never follow a reparse point or an ancestor replaced after traversal.
-        using (var file = CreateFile(LongPath(directory), 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
+        // Ask the filesystem about this exact file or directory. This also
+        // finds current-directory handles and needs no remote handle duplication.
+        using (var file = CreateFile(LongPath(candidate), 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
           if (file.IsInvalid) {
             int error = Marshal.GetLastWin32Error();
             if (error != 2 && error != 3) result.queryFailed = true;
@@ -293,7 +293,7 @@ public static class CShiftFileLocks {
           try {
             if (!GetFileInformationByHandleEx(file, 9, attributes, 8)) { result.queryFailed = true; continue; }
             uint flags = unchecked((uint)Marshal.ReadInt32(attributes));
-            if ((flags & 0x400) != 0 || (flags & 0x10) == 0 || !SameDirectory(file, directory)) { result.incomplete = true; continue; }
+            if ((flags & 0x400) != 0 || (directoryOnly && (flags & 0x10) == 0) || !SameOpenPath(file, candidate)) { result.incomplete = true; continue; }
           } finally { Marshal.FreeHGlobal(attributes); }
           for (int size = 4096; size <= 1048576; size *= 2) {
             IntPtr buffer = Marshal.AllocHGlobal(size);
@@ -315,16 +315,10 @@ public static class CShiftFileLocks {
                 long rawPid = Marshal.ReadIntPtr(buffer, IntPtr.Size + index * IntPtr.Size).ToInt64();
                 if (rawPid <= 0 || rawPid > Int32.MaxValue || rawPid == queryPid) continue;
                 int pid = (int)rawPid;
-                try {
-                  using (var process = Process.GetProcessById(pid)) {
-                    DateTime started = process.StartTime.ToUniversalTime();
-                    if (started > queryStarted || process.HasExited) { result.incomplete = true; continue; }
-                    var described = Describe(pid, started.Ticks.ToString(), null, directory, pid <= 4 || process.SessionId == 0);
-                    if (described != null) matches[pid] = described;
-                  }
-                } catch (ArgumentException) { result.incomplete = true; }
-                  catch (InvalidOperationException) { result.incomplete = true; }
-                  catch (Win32Exception) { result.identityUnavailable = true; }
+                var described = Describe(pid, null, null, candidate, false);
+                if (described == null || String.IsNullOrEmpty(described.creationTime)) { result.identityUnavailable = true; continue; }
+                if (new DateTime(Int64.Parse(described.creationTime), DateTimeKind.Utc) > queryStarted) { result.incomplete = true; continue; }
+                matches[pid] = described;
               }
               break;
             } finally { Marshal.FreeHGlobal(buffer); }
@@ -338,24 +332,30 @@ public static class CShiftFileLocks {
 }
 '@
 $files = [string[]]@($resources.files)
-$directories = [string[]]@($resources.directories)
+$directories = [string[]]@($resources.directories | Where-Object { $_ -ine [string]$resources.target })
+$selectedScan = [CShiftFileLocks]::QueryOpenedPaths([string[]]@([string]$resources.target), $false)
+ConvertTo-Json -Depth 5 -Compress -InputObject @{ processes = @($selectedScan.processes); handleScanIncomplete = $true }
 $fileProcesses = @()
 $fileQueryFailed = $false
 # One inaccessible resource must not discard every other file's lock holders.
 for ($offset = 0; $offset -lt $files.Length; $offset += 128) {
   try { $fileProcesses += @([CShiftFileLocks]::Query([string[]]$files[$offset..([Math]::Min($offset + 127, $files.Length - 1))])) }
   catch { $fileQueryFailed = $true }
-  ConvertTo-Json -Depth 5 -Compress -InputObject @{ processes = @($fileProcesses); fileQueryFailed = $fileQueryFailed; handleScanIncomplete = $true }
+  ConvertTo-Json -Depth 5 -Compress -InputObject @{ processes = @($selectedScan.processes) + @($fileProcesses); fileQueryFailed = $fileQueryFailed; handleScanIncomplete = $true }
 }
-$directoryScan = [CShiftFileLocks]::QueryDirectories($directories)
-ConvertTo-Json -Depth 5 -Compress -InputObject @{ processes = @($fileProcesses) + @($directoryScan.processes); fileQueryFailed = $fileQueryFailed; directoryQueryFailed = $directoryScan.queryFailed; directoryScanIncomplete = $directoryScan.incomplete; directoryIdentityUnavailable = $directoryScan.identityUnavailable; handleScanIncomplete = $true }
+$directoryScan = [CShiftFileLocks]::QueryOpenedPaths($directories, $true)
+$directoryQueryFailed = $selectedScan.queryFailed -or $directoryScan.queryFailed
+$directoryScanIncomplete = $selectedScan.incomplete -or $directoryScan.incomplete
+$directoryIdentityUnavailable = $selectedScan.identityUnavailable -or $directoryScan.identityUnavailable
+$processes = @($selectedScan.processes) + @($fileProcesses) + @($directoryScan.processes)
+ConvertTo-Json -Depth 5 -Compress -InputObject @{ processes = $processes; fileQueryFailed = $fileQueryFailed; directoryQueryFailed = $directoryQueryFailed; directoryScanIncomplete = $directoryScanIncomplete; directoryIdentityUnavailable = $directoryIdentityUnavailable; handleScanIncomplete = $true }
 $handleScan = [CShiftFileLocks]::QueryHandles([string]$resources.target)
 ConvertTo-Json -Depth 5 -Compress -InputObject @{
-  processes = @($fileProcesses) + @($directoryScan.processes) + @($handleScan.processes)
+  processes = $processes + @($handleScan.processes)
   fileQueryFailed = $fileQueryFailed
-  directoryQueryFailed = $directoryScan.queryFailed
-  directoryScanIncomplete = $directoryScan.incomplete
-  directoryIdentityUnavailable = $directoryScan.identityUnavailable
+  directoryQueryFailed = $directoryQueryFailed
+  directoryScanIncomplete = $directoryScanIncomplete
+  directoryIdentityUnavailable = $directoryIdentityUnavailable
   handleQueryFailed = $handleScan.queryFailed
   handleScanIncomplete = $handleScan.incomplete
 }

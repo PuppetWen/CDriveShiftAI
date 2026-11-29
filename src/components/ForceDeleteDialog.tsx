@@ -10,6 +10,7 @@ import {
   FolderX,
   LoaderCircle,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Trash2,
   X
@@ -216,7 +217,12 @@ export function ForceDeleteDialog({
               <ol>{guidance.steps.map((step) => <li key={step}>{step}</li>)}</ol>
               {guidance.showTaskManager && Boolean(lastPreview?.processes.length) && (
                 <p className="force-delete-last-processes">
-                  {ui("上次检查发现（处理后请重新检查）", "Found in the last check (check again after taking action)")}: {lastPreview!.processes.map((item) => `${item.name} · PID ${item.pid}${item.canTerminate ? "" : ui("（受保护，不结束）", " (protected, do not end)")}`).join("；")}
+                  {ui("上次检查发现（处理后请重新检查）", "Found in the last check (check again after taking action)")}: {lastPreview!.processes.map((item) => {
+                    const status = item.canTerminate ? "" : item.matchReason === "command-line"
+                      ? ui("（仅命令行引用）", " (command-line reference only)")
+                      : ui("（受保护，不结束）", " (protected, do not end)");
+                    return `${item.name} · PID ${item.pid}${status}`;
+                  }).join("；")}
                 </p>
               )}
               <div className="force-delete-help-actions">
@@ -255,18 +261,18 @@ export function ForceDeleteDialog({
                 <div>
                   <strong>{ui("目标不会进入回收站", "The target will not go to the Recycle Bin")}</strong>
                   <span>{ui(
-                    "会先尝试删除；失败且有必要时，核对并结束本次预检列出的占用进程，或停止列出的独立第三方服务，再重试。仍失败时通过管理员 PowerShell 处理所选目标及其内容，并核验实际删除结果。",
-                    "Deletion is attempted first. If needed, the listed processes are verified and stopped, or a listed dedicated third-party service is stopped, before retrying. Administrator PowerShell retries for the selected target and its contents when needed, then verifies that the target is gone."
+                    "会先尝试删除。遇到占用时，核对本次确认中标为可结束的进程或独立第三方服务，结束后重试。必要时使用管理员权限重试，并核验目标是否已删除。",
+                    "Deletion is attempted first. When blocked, the app rechecks and stops only processes or dedicated third-party services marked as eligible in this confirmation, then retries. It uses administrator permissions when needed and verifies the target is gone."
                   )}</span>
                 </div>
               </div>
 
-              {(preview.highRisk || !preview.elevated) && (
-                <div className="force-delete-risk-flags">
-                  {preview.highRisk && <span><ShieldAlert size={13} />{ui("应用安装目录：删除后程序可能无法运行", "Application directory: deleting it may break the app")}</span>}
-                  {!preview.elevated && <span><ShieldAlert size={13} />{ui("必要时系统会请求管理员授权（UAC），请核对后允许", "Windows may request administrator authorization (UAC); review it before allowing")}</span>}
-                </div>
-              )}
+              <div className="force-delete-risk-flags">
+                {preview.highRisk && <span><ShieldAlert size={13} />{ui("应用安装目录：删除后程序可能无法运行", "Application directory: deleting it may break the app")}</span>}
+                {preview.elevated
+                  ? <span><ShieldCheck size={13} />{ui("当前应用已具备管理员权限", "App is running as administrator")}</span>
+                  : <span><ShieldAlert size={13} />{ui("必要时系统会请求管理员授权（UAC），请核对后允许", "Windows may request administrator authorization (UAC); review it before allowing")}</span>}
+              </div>
 
               <section className="force-delete-processes">
                 <header>
@@ -292,7 +298,11 @@ export function ForceDeleteDialog({
                           {processItem.serviceName && <span>{ui("关联服务", "Related service")}: {processItem.serviceName}</span>}
                         </div>
                         <small>PID {processItem.pid}</small>
-                        <em>{processItem.canTerminate ? processItem.serviceName ? ui("必要时停止服务", "Stop service if needed") : ui("必要时结束", "Stop if needed") : ui("受保护或身份不可读", "Protected or identity unavailable")}</em>
+                        <em>{processItem.canTerminate
+                          ? processItem.serviceName ? ui("必要时停止服务", "Stop service if needed") : ui("必要时结束", "Stop if needed")
+                          : processItem.matchReason === "command-line"
+                            ? ui("仅供参考", "Reference only")
+                            : ui("受保护或身份不可读", "Protected or identity unavailable")}</em>
                       </article>
                     ))}
                   </div>
@@ -315,7 +325,7 @@ export function ForceDeleteDialog({
                   <strong>{confirmed
                     ? ui("已勾选确认", "Confirmation checked")
                     : ui("点击勾选，确认永久删除", "Check to confirm permanent deletion")}</strong>
-                  <span>{ui("我确认永久删除当前选中的这一项，并同意必要时结束上方进程或停止列出的服务、通过管理员 PowerShell 重试。结束应用可能丢失未保存的内容，服务停止后对应功能将中断。", "I confirm permanent deletion of this selected item and allow the listed processes or services to be stopped and administrator PowerShell to retry if needed. Unsaved work may be lost and service functionality will be interrupted.")}</span>
+                  <span>{ui("我确认永久删除当前选中的这一项，同意必要时结束标为可结束的进程、停止标为可停止的服务，并使用管理员权限重试。结束应用可能丢失未保存的内容，服务停止后对应功能将中断。", "I confirm permanent deletion of this selected item and allow the app to stop eligible processes or services and retry with administrator permissions if needed. Unsaved work may be lost and service functionality will be interrupted.")}</span>
                 </span>
               </label>
             </>

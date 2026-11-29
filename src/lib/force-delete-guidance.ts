@@ -76,7 +76,8 @@ export function forceDeleteGuidance(message: string, preview: ForceDeletePreview
     category, title, steps,
     canRetry: category !== "protected",
     showTaskManager: ["permission", "busy", "writing", "elevation", "unknown"].includes(category),
-    showUninstall: category === "protected" || preview?.highRisk === true || preview?.processes.some((item) => !item.canTerminate) === true,
+    showUninstall: category === "protected" || preview?.highRisk === true ||
+      preview?.processes.some((item) => !item.canTerminate && item.matchReason !== "command-line") === true,
     showRestartHelp: ["permission", "busy", "writing", "elevation", "unknown"].includes(category)
   };
 }

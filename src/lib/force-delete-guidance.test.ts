@@ -122,6 +122,11 @@ describe("actionable force-delete guidance", () => {
     expect(forceDeleteGuidance("EBUSY", { ...preview, highRisk: true }, zh).showUninstall).toBe(true);
   });
 
+  it("does not recommend uninstalling an app that only references the path in its command line", () => {
+    const reference = { pid: 101, name: "editor.exe", matchReason: "command-line" as const, canTerminate: false };
+    expect(forceDeleteGuidance("EBUSY", { ...preview, processes: [reference] }, zh).showUninstall).toBe(false);
+  });
+
   it("provides readable English steps without untranslated Chinese", () => {
     for (const message of ["EPERM", "EBUSY", "ENOTEMPTY", "ENOENT", "受保护路径不能强制删除", "请先在迁移历史中恢复", "其他文件操作正在执行", "确认已过期", "DELETE_ELEVATION_CANCELLED", "DELETE_ELEVATION_FAILED", "Unexpected failure"]) {
       const guidance = forceDeleteGuidance(message, preview, en);

@@ -240,12 +240,13 @@ export function OwnershipMapView({
       />
 
       <section className="ownership-toolbar glass-card">
-        <div className="ownership-drive-switch" aria-label={ui("选择盘符", "Choose a drive")}>
+        <div className="ownership-drive-switch" data-compact-controls role="group" aria-label={ui("选择盘符", "Choose a drive")}>
           <HardDrive size={17} />
           {drives.map((item) => (
             <button
               type="button"
               className={drive === item.root ? "active" : ""}
+              aria-pressed={drive === item.root}
               onClick={() => {
                 setResult(undefined);
                 setDrive(item.root);
@@ -306,7 +307,7 @@ export function OwnershipMapView({
 
       <section className="ownership-board glass-card">
         <div className="ownership-board-head">
-          <div className="ownership-category-tabs">
+          <div className="ownership-category-tabs" data-compact-controls>
             {(
               [
                 ["all", ui("全部", "All")],
@@ -322,6 +323,7 @@ export function OwnershipMapView({
               <button
                 type="button"
                 className={category === value ? "active" : ""}
+                aria-pressed={category === value}
                 onClick={() => setCategory(value)}
                 key={value}
               >

@@ -10,6 +10,29 @@ const previousReleases: Array<{
   en: Omit<BundledReleaseNote, "version">;
 }> = [
   {
+    version: "0.3.0",
+    zh: {
+      summary: "四套原有主题共用单色图鉴的悬停反馈和指针高光。",
+      sections: [{
+        title: "主题交互",
+        items: [
+          "方块、科技、熔橙和暖瓷沿用各自配色，共享单色图鉴的卡片提亮、按钮反馈和指针高光。",
+          "指针高光适用于支持悬停的精确指针。触控或开启减少动效时停用高光。"
+        ]
+      }]
+    },
+    en: {
+      summary: "Bring Mono Gallery’s hover feedback and pointer highlights to the four existing themes.",
+      sections: [{
+        title: "Theme interactions",
+        items: [
+          "Pixel, Tech, Ember, and Ivory share Mono Gallery’s card highlights, button feedback, and pointer highlights while keeping their own palettes.",
+          "Pointer highlights require a fine pointer that supports hover. Touch and reduced motion disable the highlights."
+        ]
+      }]
+    }
+  },
+  {
     version: "0.2.9",
     zh: {
       summary: "调整单色图鉴的控件尺寸、强调色和悬停反馈。",

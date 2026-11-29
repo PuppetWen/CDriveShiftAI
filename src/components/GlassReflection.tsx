@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { isMonoGallery } from "../lib/effects";
 
-const interactiveSurfaces = ".glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button";
+const interactiveSurfaces = ".glass-card, .effect-card, .settings-module-nav > button, .primary-button, .secondary-button, [data-compact-controls] button";
 const glassSurfaces = `${interactiveSurfaces}, .path-input, .search-input-wrap, .ownership-search, .sidebar, .topbar, .quick-search-titlebar, .path-properties-dialog, .force-delete-dialog`;
 
 /** One event-driven reflection for the surface under the pointer. No idle

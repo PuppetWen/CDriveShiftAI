@@ -44,6 +44,19 @@ describe("controlled force deletion", () => {
     ).toBe(true);
   });
 
+  it("reports bare command-line references without authorizing termination", () => {
+    const matches = matchProcessesForTarget([{
+      pid: 4100, name: "tool.exe", creationTime: "1230", executablePath: "E:\\Tools\\tool.exe",
+      commandLine: 'tool.exe --data="E:\\Target"'
+    }], "E:\\Target", true);
+    expect(matches[0]).toMatchObject({ matchReason: "command-line", canTerminate: false });
+  });
+
+  it.each(["msmpeng.exe", "securityhealthservice.exe", "smartscreen.exe"])("never stops the security process %s even if it holds a file", (name) => {
+    const matches = matchProcessesForTarget([{ pid: 4100, name, creationTime: "1230", fileHandleMatch: true }], "E:\\Target", true);
+    expect(matches[0]).toMatchObject({ matchReason: "file-handle", canTerminate: false });
+  });
+
   it("never marks protected Windows processes as terminable", () => {
     const matches = matchProcessesForTarget(
       [{
@@ -121,7 +134,9 @@ async function createFixture() {
   const dataRoot = path.join(root, "application-data");
   await Promise.all([mkdir(target), mkdir(applicationRoot), mkdir(dataRoot)]);
   await writeFile(path.join(target, "test.txt"), "payload");
-  const records = [{ pid: 541001, name: "editor.exe", commandLine: `editor.exe "${target}"`, creationTime: "123" }];
+  const records: Array<{ pid: number; name: string; commandLine: string; creationTime: string; executablePath?: string }> = [
+    { pid: 541001, name: "editor.exe", commandLine: `editor.exe "${target}"`, creationTime: "123", executablePath: path.join(target, "editor.exe") }
+  ];
   const operations = {
     listProcesses: vi.fn(async () => records),
     terminateProcess: vi.fn(async (_pid: number, _creationTime: string) => true),
@@ -286,8 +301,8 @@ windowsDescribe("force deletion filesystem and process boundaries", () => {
   });
 
   it("protects this application's helper processes", async () => {
-    const { service, target, operations, records } = await createFixture();
-    operations.listProcesses.mockResolvedValue([{ ...records[0], parentPid: process.pid }]);
+    const { service, target, applicationRoot, operations, records } = await createFixture();
+    operations.listProcesses.mockResolvedValue([{ ...records[0], parentPid: process.pid, executablePath: path.join(applicationRoot, "helper.exe") }]);
     const preview = await service.preview(target);
     expect(preview.processes[0]?.canTerminate).toBe(false);
   });
@@ -467,11 +482,14 @@ windowsDescribe("force deletion filesystem and process boundaries", () => {
 
   it("falls back to command-line matching with a visible warning if handle queries fail", async () => {
     const { target, options, operations } = await createFixture();
+    operations.listProcesses.mockResolvedValue([{ pid: 541001, name: "editor.exe", commandLine: `editor.exe "${target}"`, creationTime: "123" }]);
     const service = new ForceDeleteService(options, { ...operations, listFileLocks: async () => { throw new Error("Restart Manager unavailable"); } });
     const preview = await service.preview(target);
-    expect(preview.processes[0]?.matchReason).toBe("command-line");
+    expect(preview.processes[0]).toMatchObject({ matchReason: "command-line", canTerminate: false });
     expect(preview.processWarnings?.join("")).toContain("文件占用查询失败");
+    operations.remove.mockRejectedValueOnce(busyError(target));
     await expect(service.execute(preview.verificationId)).resolves.toMatchObject({ deleted: true });
+    expect(operations.terminateProcess).not.toHaveBeenCalled();
   });
 
   it("does not scan through external junctions and bounds the visited entry count", async () => {

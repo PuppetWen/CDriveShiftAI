@@ -1707,8 +1707,13 @@ export function SearchView({
   return (
     <div className={standalone ? "page search-page standalone-search-page" : "page search-page"}>
       <div className="search-mode-toolbar">
-        <div className="search-mode-switch">
-          <button type="button" className={mode === "name" ? "active" : ""} onClick={() => setMode("name")}>
+        <div className="search-mode-switch" data-compact-controls>
+          <button
+            type="button"
+            className={mode === "name" ? "active" : ""}
+            aria-pressed={mode === "name"}
+            onClick={() => setMode("name")}
+          >
             <Search size={17} />
             <span>
               <strong>{t("search.nameMode")}</strong>
@@ -1718,6 +1723,7 @@ export function SearchView({
           <button
             type="button"
             className={mode === "content" ? "active" : ""}
+            aria-pressed={mode === "content"}
             onClick={() => setMode("content")}
           >
             <FileSearch size={17} />
@@ -1918,7 +1924,7 @@ export function SearchView({
       </section>
 
       <section className="search-console glass-card">
-        <div className="search-input-wrap">
+        <div className="search-input-wrap" data-compact-controls>
           {mode === "name" ? <Search size={23} /> : <FileText size={23} />}
           <div className="search-keyword-editor">
           {keywords.map((keyword, index) => (
@@ -2011,7 +2017,7 @@ export function SearchView({
 
         {mode === "name" ? (
           <>
-            <div className="search-filter-workbench">
+            <div className="search-filter-workbench" data-compact-controls>
               <section className="search-filter-group search-filter-types">
                 <div className="search-filter-group-title">
                   <File size={13} />
@@ -2021,6 +2027,7 @@ export function SearchView({
                   <button
                     type="button"
                     className={categories.length === 0 ? "active" : ""}
+                    aria-pressed={categories.length === 0}
                     onClick={() => setFilters((current) => ({ ...current, categories: [] }))}
                   >
                     {t("search.category.all")}
@@ -2029,6 +2036,7 @@ export function SearchView({
                     <button
                       type="button"
                       className={categories.includes(value) ? "active" : ""}
+                      aria-pressed={categories.includes(value)}
                       onClick={() => toggleCategory(value)}
                       key={value}
                     >
@@ -2046,10 +2054,11 @@ export function SearchView({
                     <span>{t("search.location")}</span>
                   </div>
                   <div className="search-filter-location-controls">
-                    <div className="drive-scope-pills" aria-label={ui("磁盘范围，可多选", "Drive scope; multiple selections allowed")}>
+                    <div className="drive-scope-pills" role="group" aria-label={ui("磁盘范围，可多选", "Drive scope; multiple selections allowed")}>
                       <button
                         type="button"
                         className={scopes.length === 0 ? "active" : ""}
+                        aria-pressed={scopes.length === 0}
                         onClick={() => setFilters((current) => ({ ...current, scope: "*", scopes: [] }))}
                       >
                         <Globe2 size={12} /> {t("search.allComputer")}
@@ -2058,6 +2067,7 @@ export function SearchView({
                         <button
                           type="button"
                           className={scopes.includes(drive.root) ? "active" : ""}
+                          aria-pressed={scopes.includes(drive.root)}
                           onClick={() => toggleDrive(drive.root)}
                           key={drive.root}
                         >
@@ -2145,6 +2155,7 @@ export function SearchView({
                     <button
                       type="button"
                       className={filterPanelOpen ? "advanced-filter-button active" : "advanced-filter-button"}
+                      aria-expanded={filterPanelOpen}
                       onClick={() => setFilterPanelOpen((value) => !value)}
                     >
                       <SlidersHorizontal size={14} />
@@ -2158,7 +2169,7 @@ export function SearchView({
             </div>
 
             {filterPanelOpen && (
-              <div className="advanced-filter-panel">
+              <div className="advanced-filter-panel" data-compact-controls>
                 <div className="advanced-filter-grid">
                   <section>
                     <label>{ui("指定扩展名（支持多个）", "File extensions (multiple allowed)")}</label>
@@ -2246,6 +2257,7 @@ export function SearchView({
                         <button
                           type="button"
                           className={datePreset === value ? "active" : ""}
+                          aria-pressed={datePreset === value}
                           onClick={() => selectDatePreset(value)}
                           key={value}
                         >
@@ -2291,6 +2303,7 @@ export function SearchView({
                         <button
                           type="button"
                           className={filters[field as keyof SearchFilters] ? "active" : ""}
+                          aria-pressed={Boolean(filters[field as keyof SearchFilters])}
                           onClick={() =>
                             setFilters((current) => ({
                               ...current,
@@ -2321,7 +2334,7 @@ export function SearchView({
             )}
 
             {activeFilterCount > 0 && (
-              <div className="active-filter-chips">
+              <div className="active-filter-chips" data-compact-controls>
                 <span>{ui("当前组合", "Active filters")}</span>
                 {scopes.map((scope) => (
                   <button type="button" onClick={() => toggleDrive(scope)} key={scope}>
@@ -2391,7 +2404,7 @@ export function SearchView({
           </>
         ) : (
           <>
-            <div className="search-filters">
+            <div className="search-filters" data-compact-controls>
               <div className={`content-state ${contentStatus.state}`}>
                 <span className={contentStatus.state === "indexing" ? "spinner tiny" : "status-dot online"} />
                 {contentStatus.state === "indexing"
@@ -2438,6 +2451,7 @@ export function SearchView({
                 <button
                   type="button"
                   className={filters.regex ? "active" : ""}
+                  aria-pressed={Boolean(filters.regex)}
                   onClick={() =>
                     setFilters((current) => ({
                       ...current,
@@ -2453,6 +2467,7 @@ export function SearchView({
                 <button
                   type="button"
                   className={filters.caseSensitive ? "active" : ""}
+                  aria-pressed={Boolean(filters.caseSensitive)}
                   onClick={() =>
                     setFilters((current) => ({
                       ...current,

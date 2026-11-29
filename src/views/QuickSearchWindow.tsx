@@ -181,7 +181,7 @@ export function QuickSearchWindow() {
               ? t("quick.indexEntries", { count: formatNumber(indexer.entries) })
               : t("quick.indexPreparing")}
           </span>
-          <div className="quick-search-effect-switcher" aria-label={t("quick.switchTheme")}>
+          <div className="quick-search-effect-switcher" data-compact-controls aria-label={t("quick.switchTheme")}>
             <Palette size={12} aria-hidden="true" />
             {effectDefinitions.map((effect) => (
               <button

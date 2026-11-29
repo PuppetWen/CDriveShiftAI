@@ -1837,10 +1837,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   padding-left: 0;
   color: var(--danger);
 }
-.scope-clear-button:hover {
-  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-}
 .index-content-button { border-color: color-mix(in srgb, var(--mint) 18%, var(--border)); color: var(--mint); }
 .all-computer-button { color: var(--blue); }
 .latency { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--good); font: 8px "Cascadia Code", monospace; white-space: nowrap; }
@@ -2050,6 +2046,7 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   align-items: center;
   gap: 4px;
   overflow-x: auto;
+  padding-block: 2px;
   scrollbar-width: none;
 }
 
@@ -2067,11 +2064,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   font-size: 8px;
   cursor: pointer;
   white-space: nowrap;
-}
-
-.quick-category-row button:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface-hover) 55%, transparent);
 }
 
 .quick-category-row button.active {
@@ -2133,11 +2125,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   border-radius: 50%;
 }
 
-.match-mode-segments button:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
 .match-mode-segments button.active {
   border-color: color-mix(in srgb, var(--mint) 34%, var(--border));
   color: var(--mint);
@@ -2179,7 +2166,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   cursor: pointer;
 }
 
-.advanced-filter-button:hover,
 .advanced-filter-button.active {
   border-color: var(--border-strong);
   color: var(--mint);
@@ -2260,7 +2246,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   cursor: pointer;
 }
 
-.sort-control button:hover { background: color-mix(in srgb, var(--mint) 9%, transparent); }
 
 .advanced-filter-panel {
   border-top: 1px solid var(--border);
@@ -2356,7 +2341,6 @@ kbd { border: 1px solid var(--border); border-radius: 5px; color: var(--dim); ba
   cursor: pointer;
 }
 
-.preset-pills button:hover,
 .preset-pills button.active {
   border-color: var(--border-strong);
   color: var(--mint);

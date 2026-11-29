@@ -4,6 +4,7 @@ import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
+import { nonTerminablePowerShellNames, nonTerminableProcessNames, processTerminationSafetyMembers } from "./force-delete-process-safety";
 import { CORE_PROTECTED_PATHS, isPathWithin, normalizeWindowsPath, protectedReason, samePath } from "./system";
 
 const execFileAsync = promisify(execFile);
@@ -61,7 +62,7 @@ public static class CShiftElevatedDelete {
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, IntPtr data, uint size);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
-  [DllImport("kernel32.dll", SetLastError=true)] static extern bool IsProcessCritical(IntPtr process, out bool critical);
+  ${processTerminationSafetyMembers}
   [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr process, uint desired, out IntPtr token);
   [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool LookupPrivilegeValue(string system, string name, out Luid luid);
   [DllImport("advapi32.dll", SetLastError=true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool disable, ref Privileges privileges, uint size, IntPtr previous, IntPtr length);
@@ -69,10 +70,6 @@ public static class CShiftElevatedDelete {
     var error=new Win32Exception(code, operation + ": " + name);
     error.Data["path"]=name; error.Data["operation"]=operation;
     throw error;
-  }
-  public static bool CanTerminate(IntPtr process) {
-    bool critical;
-    return IsProcessCritical(process, out critical) && !critical;
   }
   static string Clean(string name) { return name.StartsWith(@"\\?\", StringComparison.Ordinal) ? name.Substring(4) : name; }
   static bool Same(string first, string second) { return String.Equals(first.TrimEnd('\\'), second.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
@@ -236,12 +233,6 @@ const CHILD_SCRIPT = String.raw`
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new()
-function Expand-Text([string]$value) {
-  $inputBytes=[IO.MemoryStream]::new([Convert]::FromBase64String($value))
-  $gzip=[IO.Compression.GZipStream]::new($inputBytes,[IO.Compression.CompressionMode]::Decompress)
-  $reader=[IO.StreamReader]::new($gzip,[Text.Encoding]::UTF8)
-  try { return $reader.ReadToEnd() } finally { $reader.Dispose(); $gzip.Dispose(); $inputBytes.Dispose() }
-}
 function Error-Code($failure) {
   $item=$failure.Exception
   while ($null -ne $item) {
@@ -251,8 +242,12 @@ function Error-Code($failure) {
   return 1
 }
 try {
-  $request=ConvertFrom-Json -InputObject (Expand-Text '__REQUEST__')
-  Add-Type -TypeDefinition (Expand-Text '__NATIVE__')
+  $request=ConvertFrom-Json -InputObject @'
+__REQUEST__
+'@
+  Add-Type -TypeDefinition @'
+__NATIVE__
+'@
   [CShiftElevatedDelete]::EnablePrivileges()
   try { [CShiftElevatedDelete]::Delete([string]$request.canonicalPath,[string]$request.expectedIdentity,[string[]]$request.protectedRoots); exit 0 }
   catch { $firstCode=Error-Code $_; if($firstCode -notin @(5,32,33,145)) { throw } }
@@ -265,7 +260,7 @@ try {
       $ancestorId=[int]$ancestor.ParentProcessId
     }
   }
-  $never=@('system','registry','smss.exe','csrss.exe','wininit.exe','services.exe','lsass.exe','winlogon.exe','dwm.exe','explorer.exe','svchost.exe')
+  $never=@(${nonTerminablePowerShellNames})
   $appRoot=[IO.Path]::GetDirectoryName([string]$request.applicationExecutable).TrimEnd('\')+'\'
   foreach($record in @($request.processes)) {
     if($null -eq $record -or [int]$record.pid -le 4 -or $protectedPids.Contains([int]$record.pid) -or [string]$record.creationTime -notmatch '^\d{2,}$') { continue }
@@ -287,8 +282,8 @@ try {
         }
       }
       if($actualName -in $never -or $actualName -ine [string]$record.name -or $protectedExecutable -or (-not [string]::IsNullOrEmpty([string]$record.executablePath) -and $actualPath -ine [string]$record.executablePath) -or $actualPath.StartsWith($appRoot,[StringComparison]::OrdinalIgnoreCase) -or $ticks.Substring(0,$ticks.Length-1) -ne $expectedTicks.Substring(0,$expectedTicks.Length-1)) { continue }
+      $services=@(Get-CimInstance Win32_Service -Filter ('ProcessId='+[int]$record.pid))
       if($isService) {
-        $services=@(Get-CimInstance Win32_Service -Filter ('ProcessId='+[int]$record.pid))
         if($services.Count -ne 1 -or $services[0].Name -ine [string]$record.serviceName -or -not $services[0].AcceptStop -or $services[0].State -ne 'Running') { continue }
         $controller=[ServiceProcess.ServiceController]::new([string]$record.serviceName)
         try {
@@ -298,6 +293,7 @@ try {
           $null=$processItem.WaitForExit(5000)
         } finally { $controller.Dispose() }
       } else {
+        if($services.Count -ne 0) { continue }
         $processItem.Kill()
         $null=$processItem.WaitForExit(5000)
       }
@@ -317,18 +313,31 @@ function compressed(value: string): string { return gzipSync(Buffer.from(value, 
 
 /** The direct mode performs the same operation without requesting UAC elevation. */
 export function buildElevatedDeleteCommand(payload: DeletePayload, direct = false): string[] {
-  const child = CHILD_SCRIPT.replace("__REQUEST__", compressed(JSON.stringify(payload)))
-    .replace("__NATIVE__", compressed(NATIVE_DELETE_SOURCE));
+  // JSON.stringify keeps every path inside a JSON string on a single line.
+  // Escape the remaining Unicode line separators before embedding that line in
+  // a literal PowerShell here-string. Replace the source before inserting data.
+  const request = JSON.stringify(payload).replace(/[\u0085\u2028\u2029]/g, (value) => `\\u${value.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  const child = CHILD_SCRIPT.replace("__NATIVE__", () => NATIVE_DELETE_SOURCE)
+    .replace("__REQUEST__", () => request);
+  const archive = compressed(child.replace(/^[ \t]*(?:#|\/\/)[^\r\n]*(?:\r?\n|$)/gm, ""));
   const launcher = String.raw`
 $ErrorActionPreference='Stop'
 try {
-  $stream=[IO.MemoryStream]::new([Convert]::FromBase64String('${compressed(child)}'))
+  $archive='${archive}'
+  $runner=@'
+  $stream=[IO.MemoryStream]::new([Convert]::FromBase64String($archive))
   $gzip=[IO.Compression.GZipStream]::new($stream,[IO.Compression.CompressionMode]::Decompress)
   $reader=[IO.StreamReader]::new($gzip,[Text.Encoding]::UTF8)
   try { $script=$reader.ReadToEnd() } finally { $reader.Dispose(); $gzip.Dispose(); $stream.Dispose() }
+  & ([ScriptBlock]::Create($script))
+  exit $LASTEXITCODE
+'@
   $administrator=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-  if($administrator ${direct ? "-or $true" : ""}) { & ([ScriptBlock]::Create($script)); exit $LASTEXITCODE }
-  $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+  if($administrator ${direct ? "-or $true" : ""}) { & ([ScriptBlock]::Create($runner)); exit $LASTEXITCODE }
+  # Forward the compressed archive across UAC too. The expanded script can
+  # exceed Windows' command-line size for several confirmed process identities.
+  $elevatedScript='$archive='+[char]39+$archive+[char]39+[Environment]::NewLine+$runner
+  $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevatedScript))
   $powerShell=Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $child=Start-Process -FilePath $powerShell -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encoded) -Verb RunAs -WindowStyle Hidden -Wait -PassThru
   exit $child.ExitCode
@@ -343,8 +352,8 @@ try {
 }
 `;
   const encoded = Buffer.from(launcher, "utf16le").toString("base64");
-  const childEncodedLength = Buffer.byteLength(child, "utf16le") * 4 / 3;
-  if (encoded.length > 30_000 || childEncodedLength > 30_000) throw new Error("管理员删除请求过长，请减少目标路径长度或关联进程数量后重新检查");
+  // Leave space for the executable and PowerShell switches within the Win32 limit.
+  if (encoded.length > 32_000) throw new Error("管理员删除请求过长，请减少目标路径长度或关联进程数量后重新检查");
   return ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded];
 }
 
@@ -465,18 +474,24 @@ export async function deleteWithoutElevation(request: ElevatedDeleteRequest, ope
 /** Stop a single confirmed third-party service through SCM; never kill it. */
 export async function stopConfirmedService(record: { pid: number; name: string; creationTime: string; executablePath: string; serviceName: string }): Promise<boolean> {
   if (!Number.isInteger(record.pid) || record.pid <= 4 || !/^\d{2,}$/.test(record.creationTime) ||
-      !record.serviceName || record.serviceName.length > 256 || protectedReason(record.executablePath)) return false;
+      !record.serviceName || record.serviceName.length > 256 || protectedReason(record.executablePath) ||
+      (nonTerminableProcessNames as readonly string[]).includes(record.name.toLowerCase())) return false;
   const data = Buffer.from(JSON.stringify(record), "utf8").toString("base64");
   const script = String.raw`
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $record=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${data}')) | ConvertFrom-Json
-Add-Type 'using System; using System.Runtime.InteropServices; public static class CShiftServiceSafety { [DllImport("kernel32.dll")] public static extern bool IsProcessCritical(IntPtr process, out bool critical); }'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class CShiftServiceSafety {
+${processTerminationSafetyMembers}
+}
+'@
 $target=$null; $controller=$null
 try {
   $target=[Diagnostics.Process]::GetProcessById([int]$record.pid)
-  $critical=$true
-  if(-not [CShiftServiceSafety]::IsProcessCritical($target.Handle,[ref]$critical) -or $critical) { exit 2 }
+  if(-not [CShiftServiceSafety]::CanTerminate($target.Handle)) { exit 2 }
   $ticks=$target.StartTime.ToUniversalTime().Ticks.ToString(); $expected=[string]$record.creationTime
   if($ticks.Substring(0,$ticks.Length-1) -ne $expected.Substring(0,$expected.Length-1) -or $target.ProcessName+'.exe' -ine [string]$record.name -or $target.MainModule.FileName -ine [string]$record.executablePath) { exit 2 }
   $services=@(Get-CimInstance Win32_Service -Filter ('ProcessId='+[int]$record.pid))

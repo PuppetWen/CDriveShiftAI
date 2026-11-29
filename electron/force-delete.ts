@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { deleteWithElevation, deleteWithoutElevation, stopConfirmedService, type ElevatedDeleteRequest } from "./elevated-delete";
 import { listFileLockProcesses, sameProcessStartTime, type FileLockScan } from "./file-locks";
+import { nonTerminablePowerShellNames, nonTerminableProcessNames, processTerminationSafetyMembers } from "./force-delete-process-safety";
 import { logger, serializeError } from "./logger";
 import {
   isElevated,
@@ -22,19 +23,7 @@ import type {
 
 const execFileAsync = promisify(execFile);
 const VERIFICATION_TTL_MS = 2 * 60_000;
-const NEVER_TERMINATE = new Set([
-  "system",
-  "registry",
-  "smss.exe",
-  "csrss.exe",
-  "wininit.exe",
-  "services.exe",
-  "lsass.exe",
-  "winlogon.exe",
-  "dwm.exe",
-  "explorer.exe",
-  "svchost.exe"
-]);
+const NEVER_TERMINATE = new Set<string>(nonTerminableProcessNames);
 
 interface WindowsProcessRecord {
   pid: number;
@@ -162,6 +151,7 @@ export function matchProcessesForTarget(
     const protectedProcess =
       processRecord.pid <= 4 ||
       excludedPids.has(processRecord.pid) ||
+      processRecord.critical === true ||
       (Boolean(processRecord.serviceName) && !stoppableService) ||
       (processRecord.protectedProcess && !stoppableService) ||
       NEVER_TERMINATE.has(processRecord.name.toLocaleLowerCase());
@@ -173,7 +163,8 @@ export function matchProcessesForTarget(
       executablePath: processRecord.executablePath,
       ...(processRecord.serviceName ? { serviceName: processRecord.serviceName } : {}),
       matchReason: processRecord.fileHandleMatch ? "file-handle" : executableMatch ? "executable" : "command-line",
-      canTerminate: !protectedProcess && Boolean(processRecord.creationTime)
+      // A path mentioned in a command line does not establish a lock.
+      canTerminate: !protectedProcess && Boolean(processRecord.creationTime && (executableMatch || processRecord.fileHandleMatch))
     }];
   });
 }
@@ -207,18 +198,30 @@ async function terminateProcess(pid: number, creationTime: string): Promise<bool
   try {
     // Hold the process handle while checking its start time and terminating it.
     // Killing by PID alone can race with PID reuse; /T also kills unlisted children.
-    const script = [
-      "$ErrorActionPreference='Stop'",
-      `$target=[Diagnostics.Process]::GetProcessById(${pid})`,
-      "try {",
-      "$null=$target.Handle",
-      "$ticks=$target.StartTime.ToUniversalTime().Ticks.ToString()",
-      `if ($ticks.Substring(0,$ticks.Length-1) -ne '${creationTime.slice(0, -1)}') { exit 2 }`,
-      "$target.Kill()",
-      "if (-not $target.WaitForExit(5000)) { exit 3 }",
-      "} finally { $target.Dispose() }"
-    ].join("; ");
-    await execFileAsync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
+    const script = String.raw`
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class CShiftProcessSafety {
+${processTerminationSafetyMembers}
+}
+'@
+$target=[Diagnostics.Process]::GetProcessById(${pid})
+try {
+  $handle=$target.Handle
+  $ticks=$target.StartTime.ToUniversalTime().Ticks.ToString()
+  if($ticks.Substring(0,$ticks.Length-1) -ne '${creationTime.slice(0, -1)}') { exit 2 }
+  if($target.SessionId -eq 0 -or ($target.ProcessName+'.exe') -in @(${nonTerminablePowerShellNames}) -or
+     -not [CShiftProcessSafety]::CanTerminate($handle)) { exit 2 }
+  if(@(Get-CimInstance Win32_Service -Filter 'ProcessId=${pid}').Count -ne 0) { exit 2 }
+  $target.Kill()
+  if(-not $target.WaitForExit(5000)) { exit 3 }
+} finally { $target.Dispose() }
+`;
+    const executable = path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    await execFileAsync(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], {
+      cwd: path.dirname(executable),
       windowsHide: true,
       timeout: 10_000,
       maxBuffer: 512 * 1024
@@ -367,7 +370,7 @@ export class ForceDeleteService {
         } else if (!record) {
           records.push({ pid: lock.pid, name: lock.name ?? `PID ${lock.pid}`, appName: lock.appName,
             executablePath: lock.executablePath, lockedPath: lock.lockedPath, creationTime: lock.creationTime,
-            fileHandleMatch: true, protectedProcess: lock.protected || !lock.name });
+            fileHandleMatch: true, protectedProcess: lock.protected || !lock.name, critical: lock.critical });
         }
       }
     }
